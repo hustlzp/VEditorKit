@@ -19,4 +19,6 @@ Pod::Spec.new do |s|
   s.dependency 'BonMot'
   s.dependency 'RxSwift'
   s.dependency 'RxCocoa'
+  s.dependency 'SnapKit'
+  s.dependency 'SDWebImage'
 end

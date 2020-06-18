@@ -1,0 +1,111 @@
+//
+//  VEditorTextView.swift
+//  BonMot
+//
+//  Created by hustlzp on 2020/6/18.
+//
+
+import UIKit
+import RxCocoa
+import RxSwift
+import SnapKit
+
+extension Reactive where Base: VEditorTextView {
+    
+    public var currentLocationXMLTags: Observable<[String]> {
+        return base.currentLocationXMLTagsRelay
+            .throttle(0.1, scheduler: MainScheduler.instance)
+    }
+
+    public var becomeActive: Observable<Void> {
+        return base.becomeActiveRelay.asObservable()
+    }
+
+    internal var textEmptied: Observable<Void> {
+        return base.textEmptiedRelay.asObservable()
+    }
+}
+
+open class VEditorTextView: UITextView {
+
+    open var isEdit: Bool = true
+    open let becomeActiveRelay = PublishRelay<Void>()
+    
+    internal let rule: VEditorRule
+    internal let currentLocationXMLTagsRelay = PublishRelay<[String]>()
+    internal let caretRectRelay = PublishRelay<CGRect>()
+    internal let textEmptiedRelay = PublishRelay<Void>()
+
+    public required init(_ rule: VEditorRule,
+                         isEdit: Bool,
+                         placeholderText: NSAttributedString?,
+                         attributedText: NSAttributedString) {
+        self.isEdit = isEdit
+        self.rule = rule
+        
+        super.init(frame: .zero, textContainer: nil)
+        
+        delegate = self
+        isScrollEnabled = false
+        self.attributedText = attributedText
+
+        self.snp.makeConstraints { (make) in
+            make.height.greaterThanOrEqualTo(minimumTextContainerTextLineHeight())
+        }
+    }
+
+    public required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    open func minimumTextContainerTextLineHeight() -> CGFloat {
+        guard let paragraph = rule.defaultAttribute()[.paragraphStyle] as? NSParagraphStyle else {
+            return 0.0
+        }
+        return paragraph.minimumLineHeight
+    }
+
+}
+
+extension VEditorTextView: UITextViewDelegate {
+    public func textViewShouldBeginEditing(_ textView: UITextView) -> Bool {
+        return isEdit
+    }
+
+    public func textViewDidBeginEditing(_ textView: UITextView) {
+        becomeActiveRelay.accept(())
+    }
+
+    public func textView(_ textView: UITextView,
+                         shouldChangeTextIn range: NSRange,
+                         replacementText text: String) -> Bool {
+        if text.isEmpty {
+            self.textEmptiedRelay.accept(())
+        }
+        return true
+    }
+
+    public func textViewDidChangeSelection(_ textView: UITextView) {
+        let attributes = self.textStorage
+            .attributes(at: max(selectedRange.location - 1, 0),
+                        effectiveRange: nil)
+        
+        guard selectedRange.length < 1 else { return }
+        
+        guard let xmlTags = attributes[VEditorAttributeKey] as? [String] else {
+            return
+        }
+        self.currentLocationXMLTagsRelay.accept(xmlTags)
+    }
+
+    @discardableResult open func forceFetchCurrentLocationAttribute() -> [String]? {
+        let attributes = self.textStorage
+            .attributes(at: max(self.selectedRange.location - 1, 0),
+                        effectiveRange: nil)
+        guard let xmlTags = attributes[VEditorAttributeKey] as? [String] else {
+            return nil
+        }
+        self.currentLocationXMLTagsRelay.accept(xmlTags)
+        return xmlTags
+    }
+}
