@@ -10,7 +10,7 @@ import RxCocoa
 import RxSwift
 import SDWebImage
 
-class VEditorImageCell: VEditorMediaCell {
+class VEditorImagseCell: VEditorMediaCell {
     private var myImageView = UIImageView()
 
     public required init(isEdit: Bool,
