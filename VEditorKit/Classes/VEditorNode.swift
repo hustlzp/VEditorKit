@@ -913,9 +913,4 @@ extension VEditorNode {
     }
 }
 
-extension Array where Element == String {
-    
-    internal func reduceDuplicateXML() -> [String] {
-        return Array<String>(Set(self))
-    }
-}
+

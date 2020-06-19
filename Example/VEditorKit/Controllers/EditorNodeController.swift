@@ -188,7 +188,7 @@ extension EditorNodeController: VEditorRegexApplierDelegate {
     }
     
     func handlURLTouchEvent(_ url: URL) {
-        UIApplication.shared.openURL(url)
+        UIApplication.shared.open(url, options: [:], completionHandler: nil)
     }
 }
 

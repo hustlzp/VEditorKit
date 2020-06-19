@@ -6,6 +6,7 @@ target 'VEditorKit_Example' do
   pod 'Texture', '2.8'
   pod 'RxSwift'
   pod 'RxCocoa'
+  pod 'SnapKit'
 
   target 'VEditorKit_Tests' do
     inherit! :search_paths

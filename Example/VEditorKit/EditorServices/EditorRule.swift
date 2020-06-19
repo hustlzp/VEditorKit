@@ -22,6 +22,7 @@ struct EditorRule: VEditorRule {
         case image = "img"
         case video = "video"
         case opengraph = "og-object"
+        case highlight = "cite"
     }
     
     var defaultStyleXMLTag: String {
@@ -78,7 +79,12 @@ struct EditorRule: VEditorRule {
             } else {
                 return style
             }
-        
+        case .highlight:
+            return .init([.emphasis(.italic),
+                .font(UIFont.systemFont(ofSize: 16)),
+                .minimumLineHeight(26.0),
+                .color(.black),
+                .backgroundColor(.green)])
         default:
             return nil
         }
@@ -123,7 +129,8 @@ struct EditorRule: VEditorRule {
         case .heading, .quote:
             return [XML.bold.rawValue,
                     XML.italic.rawValue,
-                    XML.paragraph.rawValue]
+                    XML.paragraph.rawValue,
+                    XML.highlight.rawValue]
         default:
             return nil
         }
@@ -136,7 +143,8 @@ struct EditorRule: VEditorRule {
         case .heading, .quote:
             return [XML.bold.rawValue,
                     XML.italic.rawValue,
-                    XML.paragraph.rawValue]
+                    XML.paragraph.rawValue,
+                    XML.highlight.rawValue]
         default:
             return nil
         }

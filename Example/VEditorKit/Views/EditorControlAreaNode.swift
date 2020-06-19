@@ -47,6 +47,16 @@ class EditorControlAreaNode: ASDisplayNode {
         node.setTitle("H", with: UIFont.systemFont(ofSize: 20.0, weight: .bold), with: .blue, for: .selected)
         return node
     }()
+
+    lazy var citeNode: VEditorTypingControlNode = {
+        let node = VEditorTypingControlNode(EditorRule.XML.highlight.rawValue,
+                                            rule: rule)
+        node.style.preferredSize = Const.controlSize
+        node.setTitle("C", with: UIFont.systemFont(ofSize: 20.0), with: .black, for: .normal)
+        node.setTitle("C", with: UIFont.systemFont(ofSize: 20.0), with: .lightGray, for: .disabled)
+        node.setTitle("C", with: UIFont.systemFont(ofSize: 20.0, weight: .bold), with: .blue, for: .selected)
+        return node
+    }()
     
     lazy var quoteNode: VEditorTypingControlNode = {
         let node = VEditorTypingControlNode(EditorRule.XML.quote.rawValue,
@@ -106,7 +116,7 @@ class EditorControlAreaNode: ASDisplayNode {
     }()
     
     var typingControlNodes: [VEditorTypingControlNode] {
-        return [boldNode, italicNode, quoteNode, headingNode, linkInsertNode]
+        return [boldNode, italicNode, quoteNode, citeNode, headingNode, linkInsertNode]
     }
     
     let rule: EditorRule

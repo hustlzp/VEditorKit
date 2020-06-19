@@ -10,14 +10,14 @@ import RxSwift
 import RxCocoa
 import SnapKit
 
-public protocol VEditorMediaCellEventProtocol {
-    var didTapDeleteObservable: Observable<Void> { get }
-    var didTapTextInsertObservable: Observable<Void> { get }
-    var isEdit: Bool { get }
-    var disposeBag: DisposeBag { get }
-}
+//public protocol VEditorMediaCellEventProtocol {
+//    var didTapDeleteObservable: Observable<Void> { get }
+//    var didTapTextInsertObservable: Observable<Void> { get }
+//    var isEdit: Bool { get }
+//    var disposeBag: DisposeBag { get }
+//}
 
-class VEditorMediaCell: UITableViewCell, VEditorMediaCellEventProtocol {
+class VEditorMediaCell: UITableViewCell {
     
     open lazy var textInsertionView: UIControl = {
         let view = UIControl()
@@ -74,7 +74,7 @@ class VEditorMediaCell: UITableViewCell, VEditorMediaCellEventProtocol {
         self.ratio = ratio
         deleteViewRatioConstraint?.deactivate()
         deleteView.snp.makeConstraints { (make) in
-            deleteViewRatioConstraint = make.width.equalTo(self.snp.height).multipliedBy(ratio)
+            deleteViewRatioConstraint = make.width.equalTo(self.snp.height).multipliedBy(ratio).constraint
         }
         return self
     }
