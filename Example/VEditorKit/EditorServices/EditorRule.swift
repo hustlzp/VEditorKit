@@ -80,11 +80,10 @@ struct EditorRule: VEditorRule {
                 return style
             }
         case .highlight:
-            return .init([.emphasis(.italic),
-                .font(UIFont.systemFont(ofSize: 16)),
-                .minimumLineHeight(26.0),
-                .color(.black),
-                .backgroundColor(.green)])
+            return .init([.font(UIFont.systemFont(ofSize: 16)),
+                          .minimumLineHeight(26.0),
+                          .color(.black),
+                          .backgroundColor(.green)])
         default:
             return nil
         }

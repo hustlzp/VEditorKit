@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		05090960249C9A1B0030BAB2 /* EditorViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0509095F249C9A1B0030BAB2 /* EditorViewController.swift */; };
 		059B673C249DFDB60068A8D4 /* simplecontent.xml in Resources */ = {isa = PBXBuildFile; fileRef = 059B673B249DFDB60068A8D4 /* simplecontent.xml */; };
-		059B673E249E0FDA0068A8D4 /* HomeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 059B673D249E0FDA0068A8D4 /* HomeViewController.swift */; };
 		05CA9475249C52BC00B89434 /* EditorControlAreaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05CA9474249C52BC00B89434 /* EditorControlAreaView.swift */; };
 		607FACD61AFB9204008FA782 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 607FACD51AFB9204008FA782 /* AppDelegate.swift */; };
 		607FACD81AFB9204008FA782 /* EditorNodeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 607FACD71AFB9204008FA782 /* EditorNodeController.swift */; };
@@ -61,7 +60,6 @@
 /* Begin PBXFileReference section */
 		0509095F249C9A1B0030BAB2 /* EditorViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorViewController.swift; sourceTree = "<group>"; };
 		059B673B249DFDB60068A8D4 /* simplecontent.xml */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = simplecontent.xml; sourceTree = "<group>"; };
-		059B673D249E0FDA0068A8D4 /* HomeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewController.swift; sourceTree = "<group>"; };
 		05CA9474249C52BC00B89434 /* EditorControlAreaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorControlAreaView.swift; sourceTree = "<group>"; };
 		0E5CB85249B7DEFB00A150A2 /* README.md */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; name = README.md; path = ../README.md; sourceTree = "<group>"; };
 		19D9AE0E2039B88F94616CCC /* Pods_VEditorKit_Example.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_VEditorKit_Example.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -244,7 +242,6 @@
 				607FACD71AFB9204008FA782 /* EditorNodeController.swift */,
 				0509095F249C9A1B0030BAB2 /* EditorViewController.swift */,
 				9B3036E421F41BBE00489340 /* XMLViewController.swift */,
-				059B673D249E0FDA0068A8D4 /* HomeViewController.swift */,
 			);
 			path = Controllers;
 			sourceTree = "<group>";
@@ -504,7 +501,6 @@
 				9B3036ED21F41C4C00489340 /* VVideoContent.swift in Sources */,
 				9B3036E721F41BC800489340 /* EditorOpenGraphPlaceholder.swift in Sources */,
 				9B3036E521F41BBE00489340 /* XMLViewController.swift in Sources */,
-				059B673E249E0FDA0068A8D4 /* HomeViewController.swift in Sources */,
 				9B3036DA21F4162D00489340 /* UIImage+Extension.swift in Sources */,
 				05CA9475249C52BC00B89434 /* EditorControlAreaView.swift in Sources */,
 				05090960249C9A1B0030BAB2 /* EditorViewController.swift in Sources */,
