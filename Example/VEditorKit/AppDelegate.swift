@@ -17,7 +17,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         window = UIWindow(frame: UIScreen.main.bounds) // create UIwindow
         if let window = window {
-            let navController = UINavigationController.init(rootViewController: EditorNodeController())
+//            let navController = UINavigationController.init(rootViewController: EditorNodeController())
+            let navController = UINavigationController.init(rootViewController: EditorViewController())
             window.rootViewController = navController
             window.makeKeyAndVisible()
         }

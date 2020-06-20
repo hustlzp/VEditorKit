@@ -13,7 +13,7 @@ public protocol VEditorViewDelegate: class {
     func getRegisterTypingControls() -> [VEditorTypingControlView]?
     func dismissKeyboardButton() -> UIControl?
     func contentCell(_ content: VEditorContent,
-                     indexPath: IndexPath) -> UITableViewCell?
+                     index: Int) -> UIView?
 }
 
 extension Reactive where Base: VEditorView {
@@ -22,15 +22,15 @@ extension Reactive where Base: VEditorView {
         return base.editorStatusRelay.asObservable()
     }
     
-    public func deleteContent(animated: Bool) -> Binder<IndexPath?> {
-        return Binder(base) { vc, indexPath in
-            vc.deleteTargetContent(indexPath, animated: animated)
+    public func deleteContent(animated: Bool) -> Binder<Int?> {
+        return Binder(base) { vc, index in
+            vc.deleteTargetContent(index, animated: animated)
         }
     }
     
-    public func insertText(with: UITableView.RowAnimation = .automatic) -> Binder<IndexPath> {
-        return Binder(base) { vc, indexPath in
-            vc.insertEditableTextIfNeeds(indexPath, with: with)
+    public func insertText(animated: Bool) -> Binder<Int> {
+        return Binder(base) { vc, index in
+            vc.insertEditableTextIfNeeds(index, animated: animated)
         }
     }
 }
@@ -47,7 +47,7 @@ open class VEditorView: UIView {
         case automatic
         case last
         case first
-        case insert(IndexPath)
+        case insert(Int)
     }
     
     internal enum VEditorAttributeControlScope {
@@ -56,15 +56,13 @@ open class VEditorView: UIView {
     }
     
     private enum ContentFetchIndexScope {
-        case indexPath(IndexPath)
+        case index(Int)
         case splitIndex(Int)
     }
     
-    open lazy var tableView: UITableView = {
-        let view = UITableView()
-        view.delegate = self
-        view.dataSource = self
-        view.backgroundColor = .white
+    open lazy var stackView: UIStackView = {
+        let view = UIStackView()
+        view.axis = .vertical
         return view
     }()
     
@@ -80,9 +78,9 @@ open class VEditorView: UIView {
         }
     }
     
-    open var activeTextIndexPath: IndexPath? {
+    open var activeTextIndex: Int? {
         guard let cell = activeTextCell else { return nil }
-        return tableView.indexPath(for: cell)
+        return stackView.indexForSubview(cell)
     }
     
     open var activeTextView: VEditorTextView? {
@@ -95,7 +93,6 @@ open class VEditorView: UIView {
     open let editorStatusRelay = PublishRelay<Status>()
     open let disposeBag = DisposeBag()
     open weak var delegate: VEditorViewDelegate?
-    open var keyboardHeight: CGFloat = 0.0
     
     private var typingControls: [VEditorTypingControlView] = []
     private var activeTextDisposeBag = DisposeBag()
@@ -104,10 +101,12 @@ open class VEditorView: UIView {
     private var cells: [String: UITableViewCell] = [:]
     
     public init(editorRule: VEditorRule,
-                controlAreaView: UIView?) {
+                controlAreaView: UIView?,
+                delegate: VEditorViewDelegate) {
         self.controlAreaView = controlAreaView
         self.parser = VEditorParser(rule: editorRule)
         self.editorRule = editorRule
+        self.delegate = delegate
         super.init(frame: .zero)
         setupUserInterface()
     }
@@ -120,9 +119,7 @@ open class VEditorView: UIView {
 
     private func setupUserInterface() {
         self.backgroundColor = .white
-        self.tableView.separatorStyle = .none
-        self.tableView.showsVerticalScrollIndicator = false
-        self.tableView.showsHorizontalScrollIndicator = false
+        addSubview(stackView)
         self.rxInitParser()
         
         if let typingControls = self.delegate?.getRegisterTypingControls() {
@@ -133,85 +130,14 @@ open class VEditorView: UIView {
             self.observeKeyboardEvent(dismissKeyboardButton)
         }
 
-        tableView.snp.makeConstraints { (make) in
+        stackView.snp.makeConstraints { (make) in
             make.edges.equalToSuperview()
         }
     }
     
 }
 
-extension VEditorView: UITableViewDelegate, UITableViewDataSource {
-    public func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return editorContents.count
-    }
-    
-    public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard indexPath.row < self.editorContents.count else { return UITableViewCell() }
-        let content = self.editorContents[indexPath.row]
-        let id = content.getUniqueId()
-        if let cell = self.cells[id] {
-            return cell
-        }
-        
-        guard let cell = self.delegate?
-            .contentCell(content,
-                         indexPath: indexPath) else {
-                            return UITableViewCell()
-        }
-        
-        switch cell {
-        case let textCell as VEditorTextCell:
-            guard textCell.isEdit else { break }
-            
-            textCell.rx.becomeActive
-                .subscribe(onNext: { [weak self, weak textCell] _ in
-                    guard let cell = textCell else { return }
-                    self?.fetchNewActiveTextView(cell)
-                })
-                .disposed(by: textCell.disposeBag)
-        case let mediaCell as VEditorMediaCell:
-            guard mediaCell.isEdit else { break }
-            
-            mediaCell.didTapDeleteObservable
-                .compactMap { (_) -> IndexPath? in
-                    return self.tableView.indexPath(for: mediaCell)
-                }.bind(to: self.rx.deleteContent(animated: true))
-                .disposed(by: mediaCell.disposeBag)
-            
-            mediaCell.didTapTextInsertObservable
-                .compactMap({ (_) -> IndexPath? in
-                    return self.tableView.indexPath(for: mediaCell)
-                })
-                .bind(to: self.rx.insertText())
-                .disposed(by: mediaCell.disposeBag)
-        default:
-            break
-        }
-        
-        return cell
-    }
-
-//    private func removeUnusedInternalASTableCellViewIfNeeds() {
-//        // Bug Issue:  https://github.com/TextureGroup/Texture/issues/1407
-//        let currentActiveTextASCellView = self.activeTextContainCell?.view.superview?.superview
-//
-//        let invalidSubViews = self.tableView.view.subviews
-//            .filter({ subView -> Bool in
-//                return !self.tableView.view.visibleCells.map({ $0.frame }).contains(subView.frame)
-//            })
-//            .filter({ $0 != currentActiveTextASCellView })
-//
-//        guard !invalidSubViews.filter({ $0 != currentActiveTextASCellView }).isEmpty else { return }
-//
-//        for view in invalidSubViews {
-//            view.removeFromSuperview()
-//        }
-//    }
-    
-//    open func scrollViewDidScroll(_ scrollView: UIScrollView) {
-//        self.removeUnusedInternalASTableCellViewIfNeeds()
-//    }
-    
+extension VEditorView {
     /**
      Register Typing Controls
      
@@ -239,11 +165,9 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
         guard self.activeTextCell == nil else {
             return self.activeTextCell
         }
-        let a = self.tableView.visibleCells
-            .compactMap({ $0 as? VEditorTextCell })
 
         guard let aciveTextCell: VEditorTextCell? =
-            self.tableView.visibleCells
+            self.stackView.arrangedSubviews
                 .compactMap({ $0 as? VEditorTextCell })
                 .filter({ $0?.textView.isFirstResponder ?? false })
                 .first else {
@@ -308,7 +232,6 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
                               animated: Bool = true) {
         self.fetchNewContents([content],
                               scope: scope,
-                              section: section,
                               scrollPosition: scrollPosition,
                               animated: animated)
     }
@@ -327,13 +250,12 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
      */
     open func fetchNewContents(_ contents: [VEditorContent],
                                scope: MediaAppendScope,
-                               section: Int = 0,
                                scrollPosition: UITableView.ScrollPosition = .bottom,
                                animated: Bool = true) {
-        switch getContentFetchIndexPath(scope, section: section) {
-        case .indexPath(let indexPath):
+        switch getContentFetchIndex(scope) {
+        case .index(let index):
             self.insertContents(contents,
-                                indexPath: indexPath,
+                                index: index,
                                 scrollPosition: scrollPosition,
                                 animated: animated)
         case .splitIndex(let index):
@@ -354,35 +276,32 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
      - indexPath: IndexPath
      */
     open func insertContents(_ contents: [VEditorContent],
-                             indexPath: IndexPath,
+                             index: Int,
                              scrollPosition: UITableView.ScrollPosition = .bottom,
                              animated: Bool = true) {
         guard self.isContentFetchAvailable(contents) else {
             fatalError("VEditorFatalError: Do not pass NSAttributedString on content parameter")
         }
-        
-        self.editorContents.insert(contentsOf: contents, at: indexPath.row)
-        
-        var contentIndexPaths: [IndexPath] = contents.enumerated().map({ index, _ -> IndexPath in
-            return .init(row: indexPath.row + index, section: indexPath.section)
-        })
-        
-        // NOTE: ** automatically append textContent if last is mediaContent **
-        if !(self.editorContents.last is NSAttributedString),
-            let lastRow = contentIndexPaths.last?.row {
-            contentIndexPaths.append(.init(row: lastRow + 1, section: indexPath.section))
-            self.editorContents.append(NSAttributedString(string: ""))
+
+        var indexToInsert = index
+        for content in contents {
+            if let cell = createCell(content, index: indexToInsert) {
+                self.editorContents.insert(content, at: indexToInsert)
+                stackView.insertArrangedSubview(cell, at: indexToInsert)
+                indexToInsert += 1
+            }
         }
-        
-        self.tableView.performBatchUpdates({
-            self.tableView.insertRows(at: contentIndexPaths,
-                                      with: animated ? .automatic: .none)
-        }, completion: { fin in
-            guard fin, let lastIndexPath = contentIndexPaths.last else { return }
-            self.tableView.scrollToRow(at: lastIndexPath,
-                                       at: scrollPosition,
-                                       animated: animated)
-        })
+
+        // NOTE: ** automatically append textContent if last is mediaContent **
+        if !(self.editorContents.last is NSAttributedString) {
+            let emptyAttributedString = NSAttributedString(string: "")
+            if let cell = createCell(emptyAttributedString, index: self.editorContents.count) {
+                self.editorContents.append(emptyAttributedString)
+                stackView.addArrangedSubview(cell)
+            }
+        }
+
+        // TODO: scroll
     }
     
     /**
@@ -401,7 +320,7 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
         guard self.isContentFetchAvailable(contents) else {
             fatalError("VEditorFatalError: Do not pass NSAttributedString on content parameter")
         }
-        guard let indexPath = self.activeTextIndexPath,
+        guard let index = self.activeTextIndex,
             let attrText = self.activeTextView?.textStorage.attributedString() else { return }
         
         // STEP1: Split textStorage with replaceTextStorage
@@ -417,32 +336,27 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
         // STEP2: Get VEditorContent with prepare update editor
         let insertItems: [VEditorContent] = contents + [tailAttrText]
         
-        if editorContents.count == indexPath.row + 1 {
+        if editorContents.count == index + 1 {
             self.editorContents.append(contentsOf: insertItems)
-        } else{
-            self.editorContents.insert(contentsOf: insertItems, at: indexPath.row + 1)
+        } else {
+            self.editorContents.insert(contentsOf: insertItems, at: index + 1)
         }
         
-        let contentIndexPaths: [IndexPath] = contents.enumerated().map({ index, _ -> IndexPath in
-            return .init(row: indexPath.row + 1 + index, section: indexPath.section)
+        let contentIndexs: [Int] = contents.enumerated().map({ _index, _ -> Int in
+            return index + 1 + _index
         })
-        let splitedTextIndexPath: IndexPath = .init(row: (contentIndexPaths.last?.row ?? 0) + 1,
-                                                    section: indexPath.section)
+        let splitedTextIndex: Int = (contentIndexs.last ?? 0) + 1
         
         // STEP3: Fetch Placeholder or MediaContent with splitted text
-        self.tableView.performBatchUpdates({
-            self.tableView.insertRows(at: contentIndexPaths + [splitedTextIndexPath],
-                                      with: animated ? .automatic: .none)
-        }, completion: { fin in
-            guard fin else { return }
-            self.activeTextView?.setNeedsLayout()
-            if let cellView = self.tableView.cellForRow(at: splitedTextIndexPath) as? VEditorTextCell {
-                self.fetchNewActiveTextView(cellView)
-            }
-            self.tableView.scrollToRow(at: splitedTextIndexPath,
-                                       at: scrollPosition,
-                                       animated: animated)
-        })
+
+        // TODO: create subview to insert at contentIndexs + [splitedTextIndex]
+
+        self.activeTextView?.setNeedsLayout()
+        if let cellView = self.stackView.subview(at: splitedTextIndex) as? VEditorTextCell {
+            self.fetchNewActiveTextView(cellView)
+        }
+
+        // TODO: scroll
     }
     
     /**
@@ -452,31 +366,23 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
      - indexPath: insert target indexPath
      - with: UITableView rowAnimation, default is automatic
      */
-    open func insertEditableTextIfNeeds(_ indexPath: IndexPath,
-                                        with: UITableView.RowAnimation = .automatic) {
-        let beforeIndex: Int = max(0, indexPath.row - 1)
+    open func insertEditableTextIfNeeds(_ index: Int, animated: Bool) {
+        let beforeIndex: Int = max(0, index - 1)
         guard !(self.editorContents[beforeIndex] is NSAttributedString) else { return }
         var defaultAttributes = self.editorRule.defaultAttribute()
         defaultAttributes[VEditorAttributeKey] = [self.editorRule.defaultStyleXMLTag]
         let emptyAttributedText = NSAttributedString(string: "",
                                                      attributes: defaultAttributes)
+        guard let cell = createCell(emptyAttributedText, index: index) else { return }
         
-        self.editorContents.insert(emptyAttributedText, at: indexPath.row)
-        let targetIndexPath: IndexPath =
-            .init(row: indexPath.row, section: indexPath.section)
-        
-        self.tableView.performBatchUpdates({
-            self.tableView.insertRows(at: [targetIndexPath], with: with)
-        }, completion: { fin in
-            guard fin else { return }
-            guard let cell = self.tableView
-                .cellForRow(at: targetIndexPath) as? VEditorTextCell else {
-                    return
-            }
-            self.fetchNewActiveTextView(cell)
-        })
+        self.editorContents.insert(emptyAttributedText, at: index)
+        self.stackView.insertArrangedSubview(cell, at: index)
+
+        if let textCell = cell as? VEditorTextCell {
+            self.fetchNewActiveTextView(textCell)
+        }
     }
-    
+
     /**
      Parse XML string to Contents
      
@@ -513,23 +419,15 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
      - section: editor target section
      - complate: complate syncronize callback
      */
-    open func synchronizeFetchContents(in section: Int = 0) {
+    open func synchronizeFetchContents() {
         defer { self.synchronizeContentLock.unlock() }
         self.synchronizeContentLock.lock()
         
-        let numberOfSection = self.tableView.numberOfSections
-        guard section >= 0, section < numberOfSection else {
-            fatalError("Invalid access section \(section) in \(numberOfSection)")
-        }
+        let viewsCount = stackView.arrangedSubviews.count
+        let cells = stackView.arrangedSubviews.compactMap({ $0 as? VEditorTextCell })
         
-        let rowsCount = tableView.numberOfRows(inSection: section)
-        let cells = (0 ..< rowsCount)
-            .map({ IndexPath(row: $0, section: section) })
-            .map({ tableView.cellForRow(at: $0) })
-            .compactMap({ $0 as? VEditorTextCell })
-        
-        for cell in cells {
-            guard let index = tableView.indexPath(for: cell)?.row else { return }
+        for (index, cell) in cells.enumerated() {
+            guard let index = stackView.indexForSubview(cell) else { return }
             let currentAttributedText = cell.textView.textStorage.attributedString()
             self.editorContents[index] = currentAttributedText
         }
@@ -545,15 +443,15 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
      - to: attach text view indexPath
      - animated: remove view animation
      */
-    open func mergeTextContents(from deleteTargetIndexPath: IndexPath,
-                                to mergeTargetIndexPath: IndexPath) -> Bool {
-        guard deleteTargetIndexPath.row < self.editorContents.count,
-            mergeTargetIndexPath.row < self.editorContents.count,
-            deleteTargetIndexPath.row >= 0,
-            mergeTargetIndexPath.row >= 0 else { return false }
+    open func mergeTextContents(from deleteTargetIndex: Int,
+                                to mergeTargetIndex: Int) -> Bool {
+        guard deleteTargetIndex < self.editorContents.count,
+            mergeTargetIndex < self.editorContents.count,
+            deleteTargetIndex >= 0,
+            mergeTargetIndex >= 0 else { return false }
         
-        guard let targetCell = tableView.cellForRow(at: deleteTargetIndexPath) as? VEditorTextCell,
-            let sourceCell = tableView.cellForRow(at: mergeTargetIndexPath) as? VEditorTextCell
+        guard let targetCell = stackView.subview(at: deleteTargetIndex) as? VEditorTextCell,
+            let sourceCell = stackView.subview(at: mergeTargetIndex) as? VEditorTextCell
             else { return false }
         let targetAttributedText = targetCell.textView.textStorage.attributedString()
         let sourceAttributedText = sourceCell.textView.textStorage.attributedString()
@@ -577,24 +475,23 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
      - parameters:
      - indexPath: delete target indexPath
      */
-    open func deleteTargetContent(_ indexPath: IndexPath?, animated: Bool) {
-        guard let indexPath = indexPath,
-            indexPath.row < self.editorContents.count else { return }
-        var deleteIndexPaths: [IndexPath] = [indexPath]
-        let beforeIndex = IndexPath(row: indexPath.row - 1, section: indexPath.section)
-        let afterIndex = IndexPath(row: indexPath.row + 1, section: indexPath.section)
+    open func deleteTargetContent(_ index: Int?, animated: Bool) {
+        guard let index = index,
+            index < self.editorContents.count else { return }
+        var deleteIndexs: [Int] = [index]
+        let beforeIndex = index - 1
+        let afterIndex = index + 1
         
         if self.mergeTextContents(from: afterIndex, to: beforeIndex) {
-            deleteIndexPaths.append(afterIndex)
-            self.editorContents.removeSubrange(indexPath.row...afterIndex.row)
+            self.editorContents.remove(at: index)
+            self.stackView.removeSubview(at: index)
+            // 继续 remove 下一个
+            self.editorContents.remove(at: index)
+            self.stackView.removeSubview(at: index)
         } else {
-            self.editorContents.remove(at: indexPath.row)
+            self.editorContents.remove(at: index)
+            self.stackView.removeSubview(at: index)
         }
-        
-        self.tableView.performBatchUpdates({
-            self.tableView.deleteRows(at: deleteIndexPaths,
-                                      with: animated ? .automatic: .none)
-        }, completion: nil)
     }
     
     /**
@@ -631,30 +528,19 @@ extension VEditorView: UITableViewDelegate, UITableViewDataSource {
      Keyboard will show
      */
     @objc open func keyboardWillShow(notification: Notification) {
-        guard let keyboardSize = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else {
-            return
-        }
-        self.keyboardHeight = keyboardSize.height
+        guard let keyboardSize = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
         self.enableAllOfTypingControls()
-        
+
         if let cell = self.loadActiveTextCell() {
             self.activeTextCell = cell
         }
-        
-//        self.transitionLayout(withAnimation: true,
-//                              shouldMeasureAsync: false,
-//                              measurementCompletion: nil)
     }
     
     /**
      Keyboard will show
      */
     @objc open func keyboardWillHide(notification: Notification) {
-        self.keyboardHeight = 0.0
         self.disableAllOfTypingControls()
-//        self.transitionLayout(withAnimation: true,
-//                              shouldMeasureAsync: false,
-//                              measurementCompletion: nil)
     }
 }
 
@@ -670,20 +556,10 @@ extension VEditorView {
                                             activeXMLs: activeXMLs,
                                             isBlockStyle: false)
             }).disposed(by: activeTextDisposeBag)
-
-//        activeTextView?.rx.caretRect
-//            .subscribe(onNext: { [weak self] rect in
-//                self?.scrollToCursor(rect)
-//            }).disposed(by: activeTextDisposeBag)
-        
-//        activeTextView?.rx.generateLinkPreview
-//            .subscribe(onNext: { [weak self] link, index in
-//                self?.generateLinkPreview(link, splitIndex: index)
-//            }).disposed(by: activeTextDisposeBag)
         
         activeTextView?.rx.textEmptied
             .subscribe(onNext: { [weak self] () in
-                self?.deleteUnnecessaryEditableTextIfNeeds()
+                self?.deleteUnnecessaryEditableTextIfNeeds(animated: false)
             }).disposed(by: activeTextDisposeBag)
         
         activeTextView?.forceFetchCurrentLocationAttribute()
@@ -776,8 +652,7 @@ extension VEditorView {
                 return result.byAdding(stringStyle: style)
             }).attributes
 
-//        self.activeTextView?.updateCurrentTypingAttribute(currentAttribute,
-//                                                          isBlock: isBlockStyle)
+        self.activeTextView?.updateCurrentTypingAttribute(currentAttribute)
     }
     
     private func disableAllOfTypingControls() {
@@ -792,33 +667,17 @@ extension VEditorView {
             view.isSelected = false
         })
     }
-    
-//    private func scrollToCursor(_ caretRect: CGRect) {
-//        var visibleRect =
-//            self.tableView.view.convert(caretRect,
-//                                        from: self.activeTextView?.view)
-//        visibleRect.origin.y = min(visibleRect.origin.y,
-//                                   self.tableView.view.contentSize.height)
-//        (self.tableView.view as UIScrollView)
-//            .scrollRectToVisible(visibleRect, animated: false)
-//    }
-    
-//    private func generateLinkPreview(_ url: URL, splitIndex: Int) {
-//        guard let tag = self.editorRule.linkStyleXMLTag else { return }
-//        let content = VEditorPlaceholderContent(xmlTag: tag, model: url as Any)
-//        self.insertContents([content], splitIndex: splitIndex)
-//    }
-    
-    private func deleteUnnecessaryEditableTextIfNeeds(with: UITableView.RowAnimation = .automatic) {
-        guard let indexPath = self.activeTextIndexPath,
+
+    private func deleteUnnecessaryEditableTextIfNeeds(animated: Bool) {
+        guard let index = self.activeTextIndex,
             self.editorContents.count > 1,
-            indexPath.row != self.editorContents.count - 1 else { return }
-        
+            index != self.editorContents.count - 1 else { return }
+
         self.resignActiveTextView()
-        self.editorContents.remove(at: indexPath.row)
-        self.tableView.deleteRows(at: [indexPath], with: with)
+        self.editorContents.remove(at: index)
+        self.stackView.removeSubview(at: index)
     }
-    
+
     private func rxInitParser() {
         parser.rx.result
             .subscribe(onNext: { [weak self] scope in
@@ -826,41 +685,88 @@ extension VEditorView {
                 case .success(let contents):
                     self?.editorStatusRelay.accept(.some)
                     self?.editorContents = contents
-                    self?.tableView.reloadData()
+                    self?.setupStackView()
                 case .error(let error):
                     self?.editorStatusRelay.accept(.error(error))
                 }
             }).disposed(by: disposeBag)
     }
     
-    private func getContentFetchIndexPath(_ scope: MediaAppendScope,
-                                          section: Int) -> ContentFetchIndexScope {
+    private func getContentFetchIndex(_ scope: MediaAppendScope) -> ContentFetchIndexScope {
         switch scope {
         case .automatic:
             if let activeTextView = self.activeTextView {
                 if activeTextView.selectedRange.location == 0,
                     let cell = activeTextCell,
-                    let indexPath = tableView.indexPath(for: cell) {
-                    return .indexPath(indexPath)
+                    let index = stackView.indexForSubview(cell) {
+                    return .index(index)
                 } else {
                     return .splitIndex(activeTextView.selectedRange.location)
                 }
             } else {
                 let lastIndex: Int = max(0, self.editorContents.count)
-                return .indexPath(.init(row: lastIndex, section: section))
+                return .index(lastIndex)
             }
         case .first:
-            return .indexPath(.init(row: 0, section: section))
+            return .index(0)
         case .last:
             let lastIndex: Int = max(0, self.editorContents.count)
-            return .indexPath(.init(row: lastIndex, section: section))
-        case .insert(let indexPath):
-            return .indexPath(indexPath)
+            return .index(lastIndex)
+        case .insert(let index):
+            return .index(index)
         }
     }
     
     private func isContentFetchAvailable(_ contents: [VEditorContent]) -> Bool {
         return !contents.contains(where: { $0 is NSAttributedString })
+    }
+
+    private func setupStackView() {
+        stackView.arrangedSubviews.forEach { (view) in
+            stackView.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+
+        for (index, content) in editorContents.enumerated() {
+            if let cell = createCell(content, index: index) {
+                stackView.addArrangedSubview(cell)
+            }
+        }
+    }
+
+    private func createCell(_ content: VEditorContent, index: Int) -> UIView? {
+        guard let cell = delegate?.contentCell(content, index: index) else { return nil }
+        
+        switch cell {
+        case let textCell as VEditorTextCell:
+            guard textCell.isEdit else { break }
+            
+            textCell.rx.becomeActive
+                .subscribe(onNext: { [weak self, weak textCell] _ in
+                    guard let cell = textCell else { return }
+                    self?.fetchNewActiveTextView(cell)
+                })
+                .disposed(by: textCell.disposeBag)
+        case let mediaCell as VEditorMediaCell:
+            guard mediaCell.isEdit else { break }
+            
+            mediaCell.didTapDeleteObservable
+                .compactMap { (_) -> Int? in
+                    return self.stackView.indexForSubview(mediaCell)
+                }.bind(to: self.rx.deleteContent(animated: true))
+                .disposed(by: mediaCell.disposeBag)
+            
+            mediaCell.didTapTextInsertObservable
+                .compactMap({ (_) -> Int? in
+                    return self.stackView.indexForSubview(mediaCell)
+                })
+                .bind(to: self.rx.insertText(animated: true))
+                .disposed(by: mediaCell.disposeBag)
+        default:
+            break
+        }
+
+        return cell
     }
     
 }
@@ -869,5 +775,22 @@ extension Array where Element == String {
     
     internal func reduceDuplicateXML() -> [String] {
         return Array<String>(Set(self))
+    }
+}
+
+extension UIStackView {
+    internal func indexForSubview(_ subview: UIView) -> Int? {
+        return arrangedSubviews.firstIndex(of: subview)
+    }
+
+    internal func removeSubview(at index: Int) {
+        guard index >= 0, index <= arrangedSubviews.count - 1 else { return }
+        let view = arrangedSubviews[index]
+        removeArrangedSubview(view)
+    }
+
+    internal func subview(at index: Int) -> UIView? {
+        guard index >= 0, index <= arrangedSubviews.count - 1 else { return nil }
+        return arrangedSubviews[index]
     }
 }

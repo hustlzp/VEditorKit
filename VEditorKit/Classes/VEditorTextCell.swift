@@ -20,7 +20,7 @@ extension Reactive where Base: VEditorTextCell {
     }
 }
 
-open class VEditorTextCell: UITableViewCell {
+open class VEditorTextCell: UIView {
 
     public var insets: UIEdgeInsets = .zero
     public var isEdit: Bool = true
@@ -39,15 +39,13 @@ open class VEditorTextCell: UITableViewCell {
                                         isEdit: isEdit,
                                         placeholderText: placeholderText,
                                         attributedText: attributedText)
-
-        super.init(style: .default, reuseIdentifier: nil)
-        selectionStyle = .none
+        super.init(frame: .zero)
 
         self.textView.rx.textEmptied
             .bind(to: deleteRelay)
             .disposed(by: disposeBag)
 
-        contentView.addSubview(textView)
+        addSubview(textView)
         textView.snp.makeConstraints { (make) in
             make.edges.equalToSuperview().inset(insets)
         }

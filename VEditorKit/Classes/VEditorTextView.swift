@@ -86,10 +86,12 @@ extension VEditorTextView: UITextViewDelegate {
     }
 
     public func textViewDidChangeSelection(_ textView: UITextView) {
+        // NOTE: Move cursor and pick attribute on cursor
         let attributes = self.textStorage
             .attributes(at: max(selectedRange.location - 1, 0),
                         effectiveRange: nil)
-        
+
+        // NOTE: Block current location attributes during drag-selection
         guard selectedRange.length < 1 else { return }
         
         guard let xmlTags = attributes[VEditorAttributeKey] as? [String] else {
@@ -107,5 +109,9 @@ extension VEditorTextView: UITextViewDelegate {
         }
         self.currentLocationXMLTagsRelay.accept(xmlTags)
         return xmlTags
+    }
+
+    open func updateCurrentTypingAttribute(_ attribute: VEditorStyleAttribute) {
+        textStorage.setAttributes(attribute, range: selectedRange)
     }
 }

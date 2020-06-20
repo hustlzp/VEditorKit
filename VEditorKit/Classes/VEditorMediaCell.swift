@@ -17,7 +17,7 @@ import SnapKit
 //    var disposeBag: DisposeBag { get }
 //}
 
-class VEditorMediaCell: UITableViewCell {
+open class VEditorMediaCell: UIView {
     
     open lazy var textInsertionView: UIControl = {
         let view = UIControl()
@@ -26,6 +26,8 @@ class VEditorMediaCell: UITableViewCell {
     }()
     
     open let deleteView: VEditorDeleteMediaView
+    private var deleteViewRatioConstraint: Constraint?
+    open let mediaContentView: UIView = UIView()
     
     public let textInsertionRelay = PublishRelay<Void>()
     public let didTapDeleteRelay = PublishRelay<Void>()
@@ -47,15 +49,12 @@ class VEditorMediaCell: UITableViewCell {
     }
     
     public var disposeBag: DisposeBag = DisposeBag()
-
-    private var deleteViewRatioConstraint: Constraint?
     
     public init(deleteView: VEditorDeleteMediaView,
                 isEdit: Bool) {
         self.isEdit = isEdit
         self.deleteView = deleteView
-        super.init(style: .default, reuseIdentifier: nil)
-        self.selectionStyle = .none
+        super.init(frame: .zero)
         setupUserInterface()
     }
 
@@ -74,7 +73,7 @@ class VEditorMediaCell: UITableViewCell {
         self.ratio = ratio
         deleteViewRatioConstraint?.deactivate()
         deleteView.snp.makeConstraints { (make) in
-            deleteViewRatioConstraint = make.width.equalTo(self.snp.height).multipliedBy(ratio).constraint
+            deleteViewRatioConstraint = make.width.equalTo(deleteView.snp.height).multipliedBy(ratio).constraint
         }
         return self
     }
@@ -82,8 +81,9 @@ class VEditorMediaCell: UITableViewCell {
     private func setupUserInterface() {
         guard self.isEdit else { return }
 
-        contentView.addSubview(deleteView)
-        contentView.addSubview(textInsertionView)
+        addSubview(mediaContentView)
+        addSubview(deleteView)
+        addSubview(textInsertionView)
 
         deleteView.addTarget(self,
                              action: #selector(didTapMedia),
@@ -95,15 +95,18 @@ class VEditorMediaCell: UITableViewCell {
                                           action: #selector(didTapDelete),
                                           for: .touchUpInside)
 
-        deleteView.snp.makeConstraints { (make) in
+        mediaContentView.snp.makeConstraints { (make) in
             make.top.equalToSuperview().offset(Constant.Insets.top)
             make.left.equalToSuperview().offset(Constant.Insets.left)
             make.right.equalToSuperview().offset(Constant.Insets.right)
         }
+        deleteView.snp.makeConstraints { (make) in
+            make.edges.equalTo(mediaContentView)
+        }
 
         textInsertionView.snp.makeConstraints { (make) in
-            make.top.equalTo(deleteView.snp.bottom)
-            make.left.right.equalTo(deleteView)
+            make.top.equalTo(mediaContentView.snp.bottom)
+            make.left.right.equalToSuperview()
             make.bottom.equalToSuperview().offset(-Constant.Insets.bottom)
             make.height.equalTo(Constant.TextInsertionHeight)
         }

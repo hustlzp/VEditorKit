@@ -12,8 +12,13 @@ import RxCocoa
 import RxSwift
 import Photos
 import MobileCoreServices
+import SnapKit
 
 class EditorViewController: UIViewController {
+    private var safeAreaBottomGap: CGFloat {
+        let window = UIApplication.shared.keyWindow
+        return window?.safeAreaInsets.bottom ?? 0
+    }
 
     struct Const {
         static let deleteIcon = UIImage.init(named: "cancel")?.withColor(.white)
@@ -25,23 +30,41 @@ class EditorViewController: UIViewController {
                                                                .minimumLineHeight(24.0),
                                                                .color(.lightGray)])
     }
-    let controlAreaView: EditorControlAreaView
+    private lazy var rule: EditorRule = {
+        return EditorRule()
+    }()
+    private lazy var controlAreaView: EditorControlAreaView = {
+        return EditorControlAreaView(rule: rule)
+    }()
     let disposeBag = DisposeBag()
     let isEditMode: Bool
     let xmlString: String?
-    let editorView: VEditorView
+    
+    private lazy var editorView: VEditorView = {
+        return VEditorView(editorRule: rule, controlAreaView: controlAreaView, delegate: self)
+    }()
+    private lazy var scrollView: UIScrollView = {
+        let view = UIScrollView()
+        view.backgroundColor = UIColor.white
+        view.alwaysBounceVertical = true
+        return view
+    }()
     
     init(isEditMode: Bool = true, xmlString: String? = nil) {
-        let rule = EditorRule()
-        let controlAreaView = EditorControlAreaView(rule: rule)
-        self.controlAreaView = controlAreaView
         self.isEditMode = isEditMode
         self.xmlString = xmlString
-        self.editorView = VEditorView(editorRule: rule, controlAreaView: controlAreaView)
         super.init(nibName: nil, bundle: nil)
         self.title = isEditMode ? "Editor": "Preview"
-        self.editorView.delegate = self
         self.controlAreaView.isHidden = !isEditMode
+        
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(keyboardWillShow),
+                                               name: UIResponder.keyboardWillShowNotification,
+                                               object: nil)
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(keyboardWillHide),
+                                               name: UIResponder.keyboardWillHideNotification,
+                                               object: nil)
     }
     
     override func viewDidLoad() {
@@ -50,12 +73,36 @@ class EditorViewController: UIViewController {
         self.loadXMLContent()
         self.rxAlbumAccess()
         self.rxLinkInsert()
+        self.setupUserInterface()
     }
     
     required init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
+}
+
+extension EditorViewController {
+    /**
+     Keyboard will show
+     */
+    @objc open func keyboardWillShow(notification: Notification) {
+        guard let keyboardSize = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+
+        let keyboardHeight = keyboardSize.height
+        scrollView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: keyboardHeight + EditorControlAreaView.Const.height - safeAreaBottomGap, right: 0)
+        scrollView.scrollIndicatorInsets = scrollView.contentInset
+        controlAreaView.transform = CGAffineTransform(translationX: 0, y: -keyboardHeight + safeAreaBottomGap)
+    }
+    
+    /**
+     Keyboard will show
+     */
+    @objc open func keyboardWillHide(notification: Notification) {
+        scrollView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: EditorControlAreaView.Const.height, right: 0)
+        scrollView.scrollIndicatorInsets = scrollView.contentInset
+        controlAreaView.transform = CGAffineTransform(translationX: 0, y: 0)
+    }
 }
 
 extension EditorViewController: VEditorViewDelegate {
@@ -68,26 +115,20 @@ extension EditorViewController: VEditorViewDelegate {
         return controlAreaView.dismissButton
     }
 
-    func contentCell(_ content: VEditorContent, indexPath: IndexPath) -> UITableViewCell? {
+    func contentCell(_ content: VEditorContent, index: Int) -> UIView? {
         switch content {
         case let text as NSAttributedString:
-            let placeholderText: NSAttributedString? =
-                indexPath.row == 0 ? "Insert text...".styled(with: Const.placeholderTextStyle): nil
             return VEditorTextCell(isEdit: isEditMode,
-                                   placeholderText: placeholderText,
+                                   placeholderText: nil,
                                    attributedText: text,
                                    rule: self.editorView.editorRule)
                 .setContentInsets(Const.defaultContentInsets)
             
-        case let imageNode as VImageContent:
+        case let imageContent as VImageContent:
             return VEditorImageCell(isEdit: isEditMode,
-                                    deleteNode: .init(iconImage: Const.deleteIcon))
-                .setContentInsets(Const.defaultContentInsets)
-                .setTextInsertionHeight(16.0)
-                .setURL(imageNode.url)
-                .setMediaRatio(imageNode.ratio)
-                .setPlaceholderColor(.lightGray)
-                .setBackgroundColor(.lightGray)
+                                    deleteView: .init(iconImage: Const.deleteIcon))
+                .setURL(imageContent.url)
+                .setMediaRatio(imageContent.ratio)
 
         default:
             return nil
@@ -96,16 +137,35 @@ extension EditorViewController: VEditorViewDelegate {
 }
 
 extension EditorViewController {
+    private func setupUserInterface() {
+        view.addSubview(scrollView)
+        scrollView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: EditorControlAreaView.Const.height, right: 0)
+        scrollView.addSubview(editorView)
+        view.addSubview(controlAreaView)
+
+        scrollView.snp.makeConstraints { (make) in
+            make.edges.equalToSuperview()
+        }
+    
+        editorView.snp.makeConstraints { (make) in
+            make.edges.equalToSuperview()
+            make.width.equalToSuperview()
+        }
+
+        controlAreaView.snp.makeConstraints { (make) in
+            make.left.right.equalToSuperview()
+            make.bottom.equalTo(view.safeAreaLayoutGuide.snp.bottom)
+        }
+    }
     
     private func loadXMLContent() {
         if let content = self.xmlString {
             self.editorView.parseXMLString(content)
         } else {
-            guard let path = Bundle.main.path(forResource: "content", ofType: "xml"),
+            guard let path = Bundle.main.path(forResource: "simplecontent", ofType: "xml"),
                 case let pathURL = URL(fileURLWithPath: path),
                 let data = try? Data(contentsOf: pathURL),
                 let content = String(data: data, encoding: .utf8) else { return }
-            
             self.editorView.parseXMLString(content)
         }
     }
@@ -133,7 +193,7 @@ extension EditorViewController {
     @objc func previewViewer() {
         self.editorView.synchronizeFetchContents()
         let xmlString = self.editorView.buildXML(packageTag: "content")
-        let vc = EditorNodeController(isEditMode: false, xmlString: xmlString)
+        let vc = EditorViewController(isEditMode: false, xmlString: xmlString)
         self.navigationController?.pushViewController(vc, animated: true)
     }
 }

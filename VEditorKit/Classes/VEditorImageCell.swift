@@ -9,19 +9,31 @@ import UIKit
 import RxCocoa
 import RxSwift
 import SDWebImage
+import SnapKit
 
-class VEditorImagseCell: VEditorMediaCell {
+open class VEditorImageCell: VEditorMediaCell {
     private var myImageView = UIImageView()
 
+    private var imageViewRatioConstraint: Constraint?
+    
     public required init(isEdit: Bool,
                          deleteView: VEditorDeleteMediaView = .init()) {
         super.init(deleteView: deleteView,
                    isEdit: isEdit)
-        self.selectionStyle = .none
+        setupUserInterface()
     }
     
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    open override func setMediaRatio(_ ratio: CGFloat) -> Self {
+        super.setMediaRatio(ratio)
+//        imageViewRatioConstraint?.deactivate()
+//        myImageView.snp.makeConstraints { (make) in
+//            imageViewRatioConstraint = make.width.equalTo(myImageView.snp.height).multipliedBy(ratio).constraint
+//        }
+        return self
     }
     
     /**
@@ -46,6 +58,14 @@ class VEditorImagseCell: VEditorMediaCell {
             self.myImageView.sd_setImage(with: url, completed: nil)
         }
         return self
+    }
+
+    private func setupUserInterface() {
+        myImageView.contentMode = .scaleAspectFit
+        mediaContentView.addSubview(myImageView)
+        myImageView.snp.makeConstraints { (make) in
+            make.edges.equalTo(mediaContentView)
+        }
     }
 
 }

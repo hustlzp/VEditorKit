@@ -12,6 +12,7 @@ import VEditorKit
 class EditorControlAreaView: UIView {
 
     struct Const {
+        static let height: CGFloat = 54.0
         static let insets: UIEdgeInsets = .init(top: 10.0, left: 5.0, bottom: 5.0, right: 10.0)
         static let controlSize: CGSize = .init(width: 44.0, height: 54.0)
     }
@@ -21,7 +22,7 @@ class EditorControlAreaView: UIView {
                                             rule: rule)
         view.setTitle("B", font: UIFont.systemFont(ofSize: 20.0), textColor: .black, for: .normal)
         view.setTitle("B", font: UIFont.systemFont(ofSize: 20.0), textColor: .lightGray, for: .disabled)
-        view.setTitle("B", font: UIFont.boldSystemFont(ofSize: 20.0), textColor: .black, for: .selected)
+        view.setTitle("B", font: UIFont.boldSystemFont(ofSize: 20.0), textColor: .blue, for: .selected)
         return view
     }()
     
