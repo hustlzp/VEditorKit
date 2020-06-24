@@ -87,11 +87,11 @@ open class VEditorView: UIView {
         return activeTextCell?.textView
     }
     
-    open let parser: VEditorParser
-    open let editorRule: VEditorRule
+    public let parser: VEditorParser
+    public let editorRule: VEditorRule
     open var editorContents: [VEditorContent] = []
-    open let editorStatusRelay = PublishRelay<Status>()
-    open let disposeBag = DisposeBag()
+    public let editorStatusRelay = PublishRelay<Status>()
+    public let disposeBag = DisposeBag()
     open weak var delegate: VEditorViewDelegate?
     
     private var typingControls: [VEditorTypingControlView] = []
@@ -126,9 +126,7 @@ open class VEditorView: UIView {
             self.registerTypingContols(typingControls)
         }
         
-        if let dismissKeyboardButton = self.delegate?.dismissKeyboardButton() {
-            self.observeKeyboardEvent(dismissKeyboardButton)
-        }
+        self.observeKeyboardEvent(self.delegate?.dismissKeyboardButton())
 
         stackView.snp.makeConstraints { (make) in
             make.edges.equalToSuperview()
@@ -166,14 +164,10 @@ extension VEditorView {
             return self.activeTextCell
         }
 
-        guard let aciveTextCell: VEditorTextCell? =
-            self.stackView.arrangedSubviews
-                .compactMap({ $0 as? VEditorTextCell })
-                .filter({ $0?.textView.isFirstResponder ?? false })
-                .first else {
-                    return nil
-        }
-        return activeTextCell
+        return stackView.arrangedSubviews
+            .compactMap({ $0 as? VEditorTextCell })
+            .filter({ $0.textView.isFirstResponder })
+            .first
     }
     
     /**
@@ -528,12 +522,7 @@ extension VEditorView {
      Keyboard will show
      */
     @objc open func keyboardWillShow(notification: Notification) {
-        guard let keyboardSize = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
         self.enableAllOfTypingControls()
-
-        if let cell = self.loadActiveTextCell() {
-            self.activeTextCell = cell
-        }
     }
     
     /**

@@ -36,13 +36,14 @@ class EditorViewController: UIViewController {
     private lazy var controlAreaView: EditorControlAreaView = {
         return EditorControlAreaView(rule: rule)
     }()
+    private lazy var editorView: VEditorView = {
+        return VEditorView(editorRule: rule, controlAreaView: controlAreaView, delegate: self)
+    }()
+
     let disposeBag = DisposeBag()
     let isEditMode: Bool
     let xmlString: String?
     
-    private lazy var editorView: VEditorView = {
-        return VEditorView(editorRule: rule, controlAreaView: controlAreaView, delegate: self)
-    }()
     private lazy var scrollView: UIScrollView = {
         let view = UIScrollView()
         view.backgroundColor = UIColor.white

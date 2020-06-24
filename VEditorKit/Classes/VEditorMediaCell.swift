@@ -10,13 +10,6 @@ import RxSwift
 import RxCocoa
 import SnapKit
 
-//public protocol VEditorMediaCellEventProtocol {
-//    var didTapDeleteObservable: Observable<Void> { get }
-//    var didTapTextInsertObservable: Observable<Void> { get }
-//    var isEdit: Bool { get }
-//    var disposeBag: DisposeBag { get }
-//}
-
 open class VEditorMediaCell: UIView {
     
     open lazy var textInsertionView: UIControl = {
@@ -25,9 +18,9 @@ open class VEditorMediaCell: UIView {
         return view
     }()
     
-    open let deleteView: VEditorDeleteMediaView
+    public let deleteView: VEditorDeleteMediaView
     private var deleteViewRatioConstraint: Constraint?
-    open let mediaContentView: UIView = UIView()
+    public let mediaContentView: UIView = UIView()
     
     public let textInsertionRelay = PublishRelay<Void>()
     public let didTapDeleteRelay = PublishRelay<Void>()

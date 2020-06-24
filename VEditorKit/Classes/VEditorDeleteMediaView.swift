@@ -9,7 +9,7 @@ import UIKit
 import SnapKit
 
 open class VEditorDeleteMediaView: UIControl {
-    open let deleteButton = UIButton()
+    public let deleteButton = UIButton()
 
     public init(_ color: UIColor = .red,
                 borderWidth: CGFloat = 5.0, // default is 5.0pt

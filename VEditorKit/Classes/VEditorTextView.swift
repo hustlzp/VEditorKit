@@ -29,7 +29,7 @@ extension Reactive where Base: VEditorTextView {
 open class VEditorTextView: UITextView {
 
     open var isEdit: Bool = true
-    open let becomeActiveRelay = PublishRelay<Void>()
+    public let becomeActiveRelay = PublishRelay<Void>()
     
     internal let rule: VEditorRule
     internal let currentLocationXMLTagsRelay = PublishRelay<[String]>()
