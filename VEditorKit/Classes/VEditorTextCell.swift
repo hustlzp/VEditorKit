@@ -28,6 +28,13 @@ open class VEditorTextCell: UIView {
     public let disposeBag = DisposeBag()
     public let deleteRelay = PublishRelay<Void>()
 
+    public var textViewContentInset: UIEdgeInsets {
+        return UIEdgeInsets(top: textView.textContainerInset.top,
+                            left: textView.textContainer.lineFragmentPadding,
+                            bottom: textView.textContainerInset.bottom,
+                            right: textView.textContainer.lineFragmentPadding)
+    }
+
     public required init(isEdit: Bool,
                          placeholderText: NSAttributedString?,
                          attributedText: NSAttributedString,
