@@ -87,9 +87,11 @@ extension VEditorTextView: UITextViewDelegate {
 
     public func textViewDidChangeSelection(_ textView: UITextView) {
         // NOTE: Move cursor and pick attribute on cursor
-        let attributes = self.textStorage
-            .attributes(at: max(selectedRange.location - 1, 0),
-                        effectiveRange: nil)
+        let index = max(self.selectedRange.location - 1, 0)
+        guard index <= self.textStorage.length - 1 else { return }
+
+        let attributes = self.textStorage.attributes(at: index,
+                                                     effectiveRange: nil)
 
         // NOTE: Block current location attributes during drag-selection
         guard selectedRange.length < 1 else { return }
@@ -101,9 +103,11 @@ extension VEditorTextView: UITextViewDelegate {
     }
 
     @discardableResult open func forceFetchCurrentLocationAttribute() -> [String]? {
-        let attributes = self.textStorage
-            .attributes(at: max(self.selectedRange.location - 1, 0),
-                        effectiveRange: nil)
+        let index = max(self.selectedRange.location - 1, 0)
+        guard index <= self.textStorage.length - 1 else { return nil }
+
+        let attributes = self.textStorage.attributes(at: index,
+                                                     effectiveRange: nil)
         guard let xmlTags = attributes[VEditorAttributeKey] as? [String] else {
             return nil
         }
