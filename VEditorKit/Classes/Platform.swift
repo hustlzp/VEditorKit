@@ -44,11 +44,12 @@ public struct VEditorPlaceholderContent: VEditorContent {
 
 // MARK: - VEditorKit Editor Rule
 public protocol VEditorRule {
-    
+
     var allXML: [String] { get }
     var defaultStyleXMLTag: String { get }
     var blockStyleXMLTags: [String] { get }
     var linkStyleXMLTag: String? { get }
+    var defaultStyle: VEditorStyle { get }
     func paragraphStyle(_ xmlTag: String, attributes: [String: String]) -> VEditorStyle?
     func build(_ xmlTag: String, attributes: [String: String]) -> VEditorMediaContent?
     func parseAttributeToXML(_ xmlTag: String, attributes: [NSAttributedString.Key: Any]) -> [String: String]?

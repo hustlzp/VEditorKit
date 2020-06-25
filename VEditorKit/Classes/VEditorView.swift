@@ -670,13 +670,14 @@ extension VEditorView {
     private func rxInitParser() {
         parser.rx.result
             .subscribe(onNext: { [weak self] scope in
+                guard let self = self else { return }
                 switch scope {
                 case .success(let contents):
-                    self?.editorStatusRelay.accept(.some)
-                    self?.editorContents = contents
-                    self?.setupStackView()
+                    self.editorStatusRelay.accept(.some)
+                    self.editorContents = contents
+                    self.setupStackView()
                 case .error(let error):
-                    self?.editorStatusRelay.accept(.error(error))
+                    self.editorStatusRelay.accept(.error(error))
                 }
             }).disposed(by: disposeBag)
     }

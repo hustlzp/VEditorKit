@@ -48,6 +48,12 @@ open class VEditorTextView: UITextView {
         delegate = self
         isScrollEnabled = false
         self.attributedText = attributedText
+        // 修复 attributedText.string 为空时，
+        // UITextView 字体过小的 BUG
+        if attributedText.string.isEmpty {
+            self.attributedText = " ".styled(with: rule.defaultStyle)
+            self.attributedText = "".styled(with: rule.defaultStyle)
+        }
 
         self.snp.makeConstraints { (make) in
             make.height.greaterThanOrEqualTo(minimumTextContainerTextLineHeight())
