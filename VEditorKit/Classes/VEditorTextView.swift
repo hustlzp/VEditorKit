@@ -9,6 +9,7 @@ import UIKit
 import RxCocoa
 import RxSwift
 import SnapKit
+import KMPlaceholderTextView
 
 extension Reactive where Base: VEditorTextView {
     
@@ -26,7 +27,7 @@ extension Reactive where Base: VEditorTextView {
     }
 }
 
-open class VEditorTextView: UITextView {
+open class VEditorTextView: KMPlaceholderTextView {
 
     open var isEdit: Bool = true
     public let becomeActiveRelay = PublishRelay<Void>()
@@ -48,6 +49,7 @@ open class VEditorTextView: UITextView {
         delegate = self
         isScrollEnabled = false
         self.attributedText = attributedText
+        self.placeholderString = placeholderText
         // 修复 attributedText.string 为空时，
         // UITextView 字体过小的 BUG
         if attributedText.string.isEmpty {
@@ -62,6 +64,14 @@ open class VEditorTextView: UITextView {
 
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    override open func caretRect(for position: UITextPosition) -> CGRect {
+        var originalRect = super.caretRect(for: position)
+        
+        originalRect.size.height = rule.defaultLineHeight
+        
+        return originalRect
     }
 
     open func minimumTextContainerTextLineHeight() -> CGFloat {
