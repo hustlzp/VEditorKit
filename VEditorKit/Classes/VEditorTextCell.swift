@@ -57,6 +57,9 @@ open class VEditorTextCell: UIView {
     
     @discardableResult open func setContentInsets(_ insets: UIEdgeInsets) -> Self {
         self.insets = insets
+        textView.snp.remakeConstraints { (make) in
+            make.edges.equalToSuperview().inset(insets)
+        }
         return self
     }
 

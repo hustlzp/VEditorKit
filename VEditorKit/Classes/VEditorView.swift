@@ -556,7 +556,7 @@ extension VEditorView {
     
     @objc private func didTapTypingControl(_ sender: VEditorTypingControlView) {
         guard !sender.isExternalHandler else { return }
-        guard let activeTextView = self.loadActiveTextCell() else { return }
+        guard loadActiveTextCell() != nil else { return }
         
         let isActive: Bool = sender.isSelected
         let currentXMLTag: String = sender.xmlTag
