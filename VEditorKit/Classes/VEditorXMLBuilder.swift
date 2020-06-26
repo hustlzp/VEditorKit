@@ -149,7 +149,7 @@ extension String {
         return xmlString
     }
     
-    internal func encodingHTMLEntities() -> String {
+    public func encodingHTMLEntities() -> String {
         guard let handler = VEditorXMLBuilder.shared.encodingHTMLEntitiesExternalHandler else {
             // NOTE: default encoding HTML Entities for VEditor
             // ref: https://dev.w3.org/html5/html-author/charref
