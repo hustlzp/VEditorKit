@@ -186,6 +186,8 @@ extension VEditorTextView: UITextViewDelegate {
                 self.textStorage.addAttribute(VEditorAttributeKey, value: xmlTags, range: rangeForAddingAttribute)
             }
         }
+        currentShouldChangeTextInRange = nil
+        currentReplacementText = nil
     }
 
     public func textViewDidChangeSelection(_ textView: UITextView) {
