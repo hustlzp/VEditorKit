@@ -135,7 +135,7 @@ open class VEditorView: UIView {
             make.edges.equalToSuperview()
         }
     }
-    
+
 }
 
 extension VEditorView {
@@ -813,7 +813,7 @@ extension VEditorView {
         activeTextView?.selectedTextRange = nil
     }
 }
-    
+
 extension Array where Element == String {
     
     internal func reduceDuplicateXML() -> [String] {

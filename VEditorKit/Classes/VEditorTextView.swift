@@ -48,6 +48,9 @@ open class VEditorTextView: KMPlaceholderTextView {
     internal let textEmptiedRelay = PublishRelay<Void>()
     internal let typingActionRelay = PublishRelay<VEditorTextViewTypingAction>()
 
+    private var currentReplacementText: String?
+    private var currentShouldChangeTextInRange: NSRange?
+
     private struct Constant {
         static let horizonalTextInset: CGFloat = 5
         static let verticalTextInset: CGFloat = 8
@@ -122,9 +125,9 @@ open class VEditorTextView: KMPlaceholderTextView {
     @discardableResult override open func becomeFirstResponder() -> Bool {
         let menuController = UIMenuController.shared
         
-        let boldItem = UIMenuItem(title: "加粗", action: #selector(bold))
-        let italicItem = UIMenuItem(title: "斜体", action: #selector(italic))
-        let highlightItem = UIMenuItem(title: "高亮", action: #selector(highlight))
+        let boldItem = UIMenuItem(title: NSLocalizedString("加粗", comment: "UIMenuItem") , action: #selector(bold))
+        let italicItem = UIMenuItem(title: NSLocalizedString("斜体", comment: "UIMenuItem"), action: #selector(italic))
+        let highlightItem = UIMenuItem(title: NSLocalizedString("高亮", comment: "UIMenuItem"), action: #selector(highlight))
         
         menuController.menuItems = [boldItem, italicItem, highlightItem]
 
@@ -165,7 +168,24 @@ extension VEditorTextView: UITextViewDelegate {
         if text.isEmpty {
             self.textEmptiedRelay.accept(())
         }
+        // 记录变化的 range 和 text
+        currentReplacementText = text
+        currentShouldChangeTextInRange = range
         return true
+    }
+
+    public func textViewDidChange(_ textView: UITextView) {
+        // 如果 range 的开头有 xmlTags，
+        // 替换的 text 也需要附加 xmlTags 的属性
+        if let text = currentReplacementText,
+            text.count > 0,
+            let range = currentShouldChangeTextInRange {
+            let xmlTags = getXMLTagsAtLocation(range.location)
+            if xmlTags.count > 0 {
+                let rangeForAddingAttribute = NSRange(location: range.location, length: text.count)
+                self.textStorage.addAttribute(VEditorAttributeKey, value: xmlTags, range: rangeForAddingAttribute)
+            }
+        }
     }
 
     public func textViewDidChangeSelection(_ textView: UITextView) {
@@ -203,6 +223,21 @@ extension VEditorTextView: UITextViewDelegate {
 
     open func updateCurrentTypingAttribute(_ attribute: VEditorStyleAttribute) {
         textStorage.setAttributes(attribute, range: selectedRange)
+    }
+
+    private func getXMLTagsAtLocation(_ location: Int) -> [String] {
+        let location = max(location - 1, 0)
+        guard location < text.count else {
+            return []
+        }
+
+        let attributes = self.textStorage.attributes(at: location,
+                                                     effectiveRange: nil)
+        guard let xmlTags = attributes[VEditorAttributeKey] as? [String] else {
+            return []
+        }
+
+        return xmlTags
     }
 }
 
