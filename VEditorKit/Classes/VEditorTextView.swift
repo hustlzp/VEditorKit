@@ -112,7 +112,7 @@ open class VEditorTextView: KMPlaceholderTextView {
 
     override open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         print(action.description)
-        if ["_share:", "_addShortcut:", "_lookup:", "_transliterateChinese:", "_define:"].firstIndex(of: action.description) != nil {
+        if ["_addShortcut:", "_transliterateChinese:", "_define:"].firstIndex(of: action.description) != nil {
             return false
         } else {
             return super.canPerformAction(action, withSender: sender)
@@ -159,10 +159,6 @@ open class VEditorTextView: KMPlaceholderTextView {
 }
 
 extension VEditorTextView: UITextViewDelegate {
-    public func textViewDidBeginEditing(_ textView: UITextView) {
-        becomeActiveRelay.accept(())
-    }
-
     public func textView(_ textView: UITextView,
                          shouldChangeTextIn range: NSRange,
                          replacementText text: String) -> Bool {

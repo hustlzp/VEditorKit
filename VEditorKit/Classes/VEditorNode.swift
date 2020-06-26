@@ -47,7 +47,7 @@ open class VEditorNode: ASDisplayNode, ASTableDelegate, ASTableDataSource {
     
     internal enum VEditorAttributeControlScope {
         case controlTap(Bool, String)
-        case location
+        case selection
     }
     
     private enum ContentFetchIndexScope {
@@ -716,7 +716,7 @@ extension VEditorNode {
         activeTextNode?.rx.currentLocationXMLTags
             .subscribe(onNext: { [weak self] activeXMLs in
                 self?.enableAllOfTypingControls()
-                self?.currentAttributeFetch(.location,
+                self?.currentAttributeFetch(.selection,
                                             activeXMLs: activeXMLs,
                                             isBlockStyle: false)
             }).disposed(by: activeTextDisposeBag)
@@ -776,7 +776,7 @@ extension VEditorNode {
                 disableXMLs.append(contentsOf: editorRule.disableTypingXMLs(currentXMLTag) ?? [])
                 inactiveXMLs.append(contentsOf: editorRule.inactiveTypingXMLs(currentXMLTag) ?? [])
             }
-        case .location:
+        case .selection:
             for activeXML in activeXMLs {
                 disableXMLs.append(contentsOf: editorRule.disableTypingXMLs(activeXML) ?? [])
                 inactiveXMLs.append(contentsOf: editorRule.inactiveTypingXMLs(activeXML) ?? [])

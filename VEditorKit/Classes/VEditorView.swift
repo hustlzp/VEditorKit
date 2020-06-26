@@ -16,6 +16,7 @@ public protocol VEditorViewDelegate: class {
                      index: Int) -> UIView?
     func veditorView(_ veditorView: VEditorView,
                      canUseTypingControl typingControl: VEditorTypingControlView) -> Bool
+    func veditorViewDidStyleChanged(_ veditorView: VEditorView)
 }
 
 extension Reactive where Base: VEditorView {
@@ -54,7 +55,7 @@ open class VEditorView: UIView {
     
     internal enum VEditorAttributeControlScope {
         case controlTap(Bool, String)
-        case location
+        case selection
     }
     
     private enum ContentFetchIndexScope {
@@ -571,7 +572,7 @@ extension VEditorView {
         activeTextView?.rx.currentSelectionXMLTags
             .subscribe(onNext: { [weak self] activeXMLs in
                 self?.enableAllOfTypingControls()
-                self?.currentAttributeFetch(.location,
+                self?.currentAttributeFetch(.selection,
                                             activeXMLs: activeXMLs,
                                             isBlockStyle: false)
             }).disposed(by: activeTextDisposeBag)
@@ -609,11 +610,11 @@ extension VEditorView {
     private func currentAttributeFetch(_ scope: VEditorAttributeControlScope,
                                        activeXMLs: [String],
                                        isBlockStyle: Bool) {
-        
+        // 更新 control 状态
         var activeXMLs: [String] = activeXMLs
         var inactiveXMLs: [String] = []
         var disableXMLs: [String] = []
-        
+
         switch scope {
         case .controlTap(let isActive, let currentXMLTag):
             if isActive {
@@ -625,7 +626,7 @@ extension VEditorView {
                 disableXMLs.append(contentsOf: editorRule.disableTypingXMLs(currentXMLTag) ?? [])
                 inactiveXMLs.append(contentsOf: editorRule.inactiveTypingXMLs(currentXMLTag) ?? [])
             }
-        case .location:
+        case .selection:
             for activeXML in activeXMLs {
                 disableXMLs.append(contentsOf: editorRule.disableTypingXMLs(activeXML) ?? [])
                 inactiveXMLs.append(contentsOf: editorRule.inactiveTypingXMLs(activeXML) ?? [])
@@ -657,6 +658,8 @@ extension VEditorView {
             }
         }
 
+        // 更新属性
+
         if case .controlTap = scope {
             var currentActiveXMLs: [String] = typingControls
                 .filter({ $0.isSelected })
@@ -675,6 +678,7 @@ extension VEditorView {
                 }).attributes
 
             self.activeTextView?.updateCurrentTypingAttribute(currentAttribute)
+            self.delegate?.veditorViewDidStyleChanged(self)
         }
     }
     
@@ -763,7 +767,6 @@ extension VEditorView {
         
         switch cell {
         case let textCell as VEditorTextCell:
-//            guard textCell.isEdit else { break }
             textCell.rx.becomeActive
                 .subscribe(onNext: { [weak self, weak textCell] _ in
                     guard let cell = textCell else { return }
@@ -806,6 +809,8 @@ extension VEditorView {
         control.map { (control) -> Void in
             didTapTypingControl(control)
         }
+        activeTextView?.resignFirstResponder()
+        activeTextView?.selectedTextRange = nil
     }
 }
     
