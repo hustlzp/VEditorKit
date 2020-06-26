@@ -37,6 +37,11 @@ open class VEditorTextView: KMPlaceholderTextView {
     internal let caretRectRelay = PublishRelay<CGRect>()
     internal let textEmptiedRelay = PublishRelay<Void>()
 
+    private struct Constant {
+        static let horizonalTextInset: CGFloat = 5
+        static let verticalTextInset: CGFloat = 8
+    }
+
     public required init(_ rule: VEditorRule,
                          isEdit: Bool,
                          placeholderText: NSAttributedString?,
@@ -50,6 +55,11 @@ open class VEditorTextView: KMPlaceholderTextView {
         isScrollEnabled = false
         self.attributedText = attributedText
         self.placeholderString = placeholderText
+        self.textContainer.lineFragmentPadding = Constant.horizonalTextInset
+        self.textContainerInset = UIEdgeInsets(top: Constant.verticalTextInset,
+                                               left: 0,
+                                               bottom: Constant.verticalTextInset,
+                                               right: 0)
         // 修复 attributedText.string 为空时，
         // UITextView 字体过小的 BUG
         if attributedText.string.isEmpty {
@@ -79,6 +89,11 @@ open class VEditorTextView: KMPlaceholderTextView {
             return 0.0
         }
         return paragraph.minimumLineHeight
+    }
+
+    public static func heightForRows(_ rows: Int, rule: VEditorRule) -> CGFloat {
+        return CGFloat(rows) * rule.defaultLineHeight
+            + 2 * Constant.verticalTextInset
     }
 
 }

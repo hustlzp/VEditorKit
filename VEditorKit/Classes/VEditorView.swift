@@ -403,6 +403,14 @@ extension VEditorView {
                       rule: customRule ?? editorRule,
                       packageTag: packageTag)
     }
+
+    open func buildText() -> String? {
+        synchronizeFetchContents()
+        return self.editorContents
+            .compactMap({ $0 as? NSAttributedString })
+            .map({ $0.string })
+            .joined(separator: "\n")
+    }
     
     /**
      Synchronize contents fetching
@@ -530,6 +538,27 @@ extension VEditorView {
      */
     @objc open func keyboardWillHide(notification: Notification) {
         self.disableAllOfTypingControls()
+    }
+    
+    /**
+     Is empty content
+     */
+    open var isEmpty: Bool {
+        let allAreTextCell = stackView.arrangedSubviews
+            .allSatisfy({ $0.isKind(of: VEditorTextCell.self) })
+        if !allAreTextCell {
+            return false
+        }
+
+        let textViews = stackView.arrangedSubviews
+            .compactMap({ $0 as? VEditorTextCell })
+            .map({ $0.textView })
+
+        return textViews.allSatisfy { (textView) -> Bool in
+            let text = (textView.text ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty
+        }
     }
 }
 
