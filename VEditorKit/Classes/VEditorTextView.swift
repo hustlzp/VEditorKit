@@ -11,10 +11,16 @@ import RxSwift
 import SnapKit
 import KMPlaceholderTextView
 
+enum VEditorTextViewTypingAction {
+    case bold
+    case italic
+    case highlight
+}
+
 extension Reactive where Base: VEditorTextView {
     
-    public var currentLocationXMLTags: Observable<[String]> {
-        return base.currentLocationXMLTagsRelay
+    public var currentSelectionXMLTags: Observable<[String]> {
+        return base.currentSelectionXMLTagsRelay
             .throttle(0.1, scheduler: MainScheduler.instance)
     }
 
@@ -22,6 +28,10 @@ extension Reactive where Base: VEditorTextView {
         return base.becomeActiveRelay.asObservable()
     }
 
+    internal var typingAction: Observable<VEditorTextViewTypingAction> {
+        return base.typingActionRelay.asObservable()
+    }
+    
     internal var textEmptied: Observable<Void> {
         return base.textEmptiedRelay.asObservable()
     }
@@ -33,9 +43,10 @@ open class VEditorTextView: KMPlaceholderTextView {
     public let becomeActiveRelay = PublishRelay<Void>()
     
     internal let rule: VEditorRule
-    internal let currentLocationXMLTagsRelay = PublishRelay<[String]>()
+    internal let currentSelectionXMLTagsRelay = PublishRelay<[String]>()
     internal let caretRectRelay = PublishRelay<CGRect>()
     internal let textEmptiedRelay = PublishRelay<Void>()
+    internal let typingActionRelay = PublishRelay<VEditorTextViewTypingAction>()
 
     private struct Constant {
         static let horizonalTextInset: CGFloat = 5
@@ -53,6 +64,7 @@ open class VEditorTextView: KMPlaceholderTextView {
         
         delegate = self
         isScrollEnabled = false
+        self.isEditable = isEdit
         self.attributedText = attributedText
         self.placeholderString = placeholderText
         self.textContainer.lineFragmentPadding = Constant.horizonalTextInset
@@ -75,12 +87,12 @@ open class VEditorTextView: KMPlaceholderTextView {
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
-    
+
     override open func caretRect(for position: UITextPosition) -> CGRect {
         var originalRect = super.caretRect(for: position)
-        
+
         originalRect.size.height = rule.defaultLineHeight
-        
+
         return originalRect
     }
 
@@ -96,13 +108,57 @@ open class VEditorTextView: KMPlaceholderTextView {
             + 2 * Constant.verticalTextInset
     }
 
+    // MARK: Menu
+
+    override open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        print(action.description)
+        if ["_share:", "_addShortcut:", "_lookup:", "_transliterateChinese:", "_define:"].firstIndex(of: action.description) != nil {
+            return false
+        } else {
+            return super.canPerformAction(action, withSender: sender)
+        }
+    }
+    
+    @discardableResult override open func becomeFirstResponder() -> Bool {
+        let menuController = UIMenuController.shared
+        
+        let boldItem = UIMenuItem(title: "加粗", action: #selector(bold))
+        let italicItem = UIMenuItem(title: "斜体", action: #selector(italic))
+        let highlightItem = UIMenuItem(title: "高亮", action: #selector(highlight))
+        
+        menuController.menuItems = [boldItem, italicItem, highlightItem]
+
+        let didBecomeFirstResponder = super.becomeFirstResponder()
+        if didBecomeFirstResponder {
+            self.becomeActiveRelay.accept(())
+        }
+
+        return didBecomeFirstResponder
+    }
+    
+    @discardableResult override open func resignFirstResponder() -> Bool {
+        let menuController = UIMenuController.shared
+        
+        menuController.menuItems = []
+        
+        return super.resignFirstResponder()
+    }
+    
+    @objc private func bold() {
+        typingActionRelay.accept(.bold)
+    }
+    
+    @objc private func italic() {
+        typingActionRelay.accept(.italic)
+    }
+    
+    @objc private func highlight() {
+        typingActionRelay.accept(.highlight)
+    }
+
 }
 
 extension VEditorTextView: UITextViewDelegate {
-    public func textViewShouldBeginEditing(_ textView: UITextView) -> Bool {
-        return isEdit
-    }
-
     public func textViewDidBeginEditing(_ textView: UITextView) {
         becomeActiveRelay.accept(())
     }
@@ -117,36 +173,70 @@ extension VEditorTextView: UITextViewDelegate {
     }
 
     public func textViewDidChangeSelection(_ textView: UITextView) {
-        // NOTE: Move cursor and pick attribute on cursor
-        let index = max(self.selectedRange.location - 1, 0)
-        guard index <= self.textStorage.length - 1 else { return }
-
-        let attributes = self.textStorage.attributes(at: index,
-                                                     effectiveRange: nil)
-
-        // NOTE: Block current location attributes during drag-selection
-        guard selectedRange.length < 1 else { return }
-        
-        guard let xmlTags = attributes[VEditorAttributeKey] as? [String] else {
+        guard selectedRange.length >= 1 else {
+            self.currentSelectionXMLTagsRelay.accept([])
             return
         }
-        self.currentLocationXMLTagsRelay.accept(xmlTags)
-    }
 
-    @discardableResult open func forceFetchCurrentLocationAttribute() -> [String]? {
-        let index = max(self.selectedRange.location - 1, 0)
-        guard index <= self.textStorage.length - 1 else { return nil }
+        // 计算当前选中的 xml 标签
+        var xmlTags: [String] = []
+        var xmlTagWithRangesArray = [XmlTagWithRanges]()
 
-        let attributes = self.textStorage.attributes(at: index,
-                                                     effectiveRange: nil)
-        guard let xmlTags = attributes[VEditorAttributeKey] as? [String] else {
-            return nil
+        self.attributedText.enumerateAttributes(in: selectedRange, options: [], using: { (attributes, range, _) in
+            guard let tags = attributes[VEditorAttributeKey] as? [String] else {
+                return
+            }
+            
+            tags.forEach { (tag) in
+                if let matchedObject = xmlTagWithRangesArray.first(where: { $0.xmlTag == tag }) {
+                    matchedObject.ranges.append(range)
+                } else {
+                    xmlTagWithRangesArray.append(XmlTagWithRanges(xmlTag: tag, ranges: [range]))
+                }
+            }
+        })
+
+        xmlTagWithRangesArray.forEach { (xmlTagWithRanges) in
+            if xmlTagWithRanges.checkExactlyMatchRange(selectedRange) {
+                xmlTags.append(xmlTagWithRanges.xmlTag)
+            }
         }
-        self.currentLocationXMLTagsRelay.accept(xmlTags)
-        return xmlTags
+
+        self.currentSelectionXMLTagsRelay.accept(xmlTags)
     }
 
     open func updateCurrentTypingAttribute(_ attribute: VEditorStyleAttribute) {
         textStorage.setAttributes(attribute, range: selectedRange)
+    }
+}
+
+private class XmlTagWithRanges {
+    var xmlTag: String
+    var ranges: [NSRange]
+
+    init(xmlTag: String, ranges: [NSRange]) {
+        self.xmlTag = xmlTag
+        self.ranges = ranges
+    }
+
+    /// 判断 ranges 是否和 rangeToMatch 完全匹配
+    func checkExactlyMatchRange(_ rangeToMatch: NSRange) -> Bool {
+        let ranges = self.ranges
+        guard ranges.count > 0 else { return false }
+
+        var currentLocation = 0
+        for (index, range) in ranges.enumerated() {
+            if index == 0 {
+                currentLocation = range.location + range.length
+            } else {
+                if currentLocation != range.location {
+                    return false
+                } else {
+                    currentLocation += range.length
+                }
+            }
+        }
+
+        return currentLocation == (rangeToMatch.location + rangeToMatch.length)
     }
 }

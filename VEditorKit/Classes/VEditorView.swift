@@ -14,6 +14,8 @@ public protocol VEditorViewDelegate: class {
     func dismissKeyboardButton() -> UIControl?
     func contentCell(_ content: VEditorContent,
                      index: Int) -> UIView?
+    func veditorView(_ veditorView: VEditorView,
+                     canUseTypingControl typingControl: VEditorTypingControlView) -> Bool
 }
 
 extension Reactive where Base: VEditorView {
@@ -424,14 +426,13 @@ extension VEditorView {
     open func synchronizeFetchContents() {
         defer { self.synchronizeContentLock.unlock() }
         self.synchronizeContentLock.lock()
-        
-        let viewsCount = stackView.arrangedSubviews.count
-        let cells = stackView.arrangedSubviews.compactMap({ $0 as? VEditorTextCell })
-        
-        for (index, cell) in cells.enumerated() {
-            guard let index = stackView.indexForSubview(cell) else { return }
-            let currentAttributedText = cell.textView.textStorage.attributedString()
-            self.editorContents[index] = currentAttributedText
+
+        stackView.arrangedSubviews
+            .compactMap({ $0 as? VEditorTextCell })
+            .forEach { (cell) in
+                guard let index = stackView.indexForSubview(cell) else { return }
+                let currentAttributedText = cell.textView.textStorage.attributedString()
+                self.editorContents[index] = currentAttributedText
         }
     }
     
@@ -567,7 +568,7 @@ extension VEditorView {
     internal func observeActiveTextView() {
         self.activeTextDisposeBag = DisposeBag()
         
-        activeTextView?.rx.currentLocationXMLTags
+        activeTextView?.rx.currentSelectionXMLTags
             .subscribe(onNext: { [weak self] activeXMLs in
                 self?.enableAllOfTypingControls()
                 self?.currentAttributeFetch(.location,
@@ -579,14 +580,18 @@ extension VEditorView {
             .subscribe(onNext: { [weak self] () in
                 self?.deleteUnnecessaryEditableTextIfNeeds(animated: false)
             }).disposed(by: activeTextDisposeBag)
-        
-        activeTextView?.forceFetchCurrentLocationAttribute()
+
+        activeTextView?.rx.typingAction
+            .subscribe(onNext: { [weak self] (action) in
+                self?.applyTypingAction(action)
+            }).disposed(by: activeTextDisposeBag)
     }
     
     @objc private func didTapTypingControl(_ sender: VEditorTypingControlView) {
         guard !sender.isExternalHandler else { return }
         guard loadActiveTextCell() != nil else { return }
-        
+        guard delegate?.veditorView(self, canUseTypingControl: sender) == true else { return }
+
         let isActive: Bool = sender.isSelected
         let currentXMLTag: String = sender.xmlTag
         
@@ -651,26 +656,26 @@ extension VEditorView {
                 control.isEnabled = false
             }
         }
-        
-        var currentActiveXMLs: [String] = typingControls
-            .filter({ $0.isSelected })
-            .map({ $0.xmlTag })
-        
-        if currentActiveXMLs.isEmpty {
-            currentActiveXMLs.append(editorRule.defaultStyleXMLTag)
-        }
-        
-        let initialStyle = VEditorStyle([.extraAttributes([VEditorAttributeKey: currentActiveXMLs])])
-        
-        let currentAttribute: VEditorStyleAttribute = currentActiveXMLs
-            .map({ self.editorRule.paragraphStyle($0, attributes: [:]) })
-            .filter { $0 != nil }
-            .map { $0! }
-            .reduce(initialStyle, { result, style -> VEditorStyle in
-                return result.byAdding(stringStyle: style)
-            }).attributes
 
-        self.activeTextView?.updateCurrentTypingAttribute(currentAttribute)
+        if case .controlTap = scope {
+            var currentActiveXMLs: [String] = typingControls
+                .filter({ $0.isSelected })
+                .map({ $0.xmlTag })
+            
+            if currentActiveXMLs.isEmpty {
+                currentActiveXMLs.append(editorRule.defaultStyleXMLTag)
+            }
+            
+            let initialStyle = VEditorStyle([.extraAttributes([VEditorAttributeKey: currentActiveXMLs])])
+            
+            let currentAttribute: VEditorStyleAttribute = currentActiveXMLs
+                .compactMap({ self.editorRule.paragraphStyle($0, attributes: [:]) })
+                .reduce(initialStyle, { result, style -> VEditorStyle in
+                    return result.byAdding(stringStyle: style)
+                }).attributes
+
+            self.activeTextView?.updateCurrentTypingAttribute(currentAttribute)
+        }
     }
     
     private func disableAllOfTypingControls() {
@@ -758,8 +763,7 @@ extension VEditorView {
         
         switch cell {
         case let textCell as VEditorTextCell:
-            guard textCell.isEdit else { break }
-            
+//            guard textCell.isEdit else { break }
             textCell.rx.becomeActive
                 .subscribe(onNext: { [weak self, weak textCell] _ in
                     guard let cell = textCell else { return }
@@ -787,7 +791,22 @@ extension VEditorView {
 
         return cell
     }
-    
+
+    private func applyTypingAction(_ action: VEditorTextViewTypingAction) {
+        var control: VEditorTypingControlView?
+        switch action {
+        case .bold:
+            control = typingControls.first(where: { $0.xmlTag == "b" })
+        case .italic:
+            control = typingControls.first(where: { $0.xmlTag == "i" })
+        case .highlight:
+            control = typingControls.first(where: { $0.xmlTag == "cite" })
+        }
+
+        control.map { (control) -> Void in
+            didTapTypingControl(control)
+        }
+    }
 }
     
 extension Array where Element == String {
