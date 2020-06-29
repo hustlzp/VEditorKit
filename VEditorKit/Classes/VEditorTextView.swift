@@ -51,9 +51,9 @@ open class VEditorTextView: KMPlaceholderTextView {
     private var currentReplacementText: String?
     private var currentShouldChangeTextInRange: NSRange?
 
-    private struct Constant {
-        static let horizonalTextInset: CGFloat = 5
-        static let verticalTextInset: CGFloat = 8
+    public struct Constant {
+        public static let HorizonalTextInset: CGFloat = 5
+        public static let VerticalTextInset: CGFloat = 8
     }
 
     public required init(_ rule: VEditorRule,
@@ -70,10 +70,10 @@ open class VEditorTextView: KMPlaceholderTextView {
         self.isEditable = isEdit
         self.attributedText = attributedText
         self.placeholderString = placeholderText
-        self.textContainer.lineFragmentPadding = Constant.horizonalTextInset
-        self.textContainerInset = UIEdgeInsets(top: Constant.verticalTextInset,
+        self.textContainer.lineFragmentPadding = Constant.HorizonalTextInset
+        self.textContainerInset = UIEdgeInsets(top: Constant.VerticalTextInset,
                                                left: 0,
-                                               bottom: Constant.verticalTextInset,
+                                               bottom: Constant.VerticalTextInset,
                                                right: 0)
         // 修复 attributedText.string 为空时，
         // UITextView 字体过小的 BUG
@@ -108,7 +108,7 @@ open class VEditorTextView: KMPlaceholderTextView {
 
     public static func heightForRows(_ rows: Int, rule: VEditorRule) -> CGFloat {
         return CGFloat(rows) * rule.defaultLineHeight
-            + 2 * Constant.verticalTextInset
+            + 2 * Constant.VerticalTextInset
     }
 
     // MARK: Menu
@@ -225,6 +225,14 @@ extension VEditorTextView: UITextViewDelegate {
 
     open func updateCurrentTypingAttribute(_ attribute: VEditorStyleAttribute) {
         textStorage.setAttributes(attribute, range: selectedRange)
+    }
+
+    open func addTypingAttribute(_ attribute: VEditorStyleAttribute, range: NSRange) {
+        guard range.location >= 0,
+            range.length >= 0,
+            range.location + range.length <= (text ?? "").count else { return }
+
+        textStorage.addAttributes(attribute, range: range)
     }
 
     private func getXMLTagsAtLocation(_ location: Int) -> [String] {

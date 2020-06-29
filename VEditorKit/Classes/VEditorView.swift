@@ -17,6 +17,8 @@ public protocol VEditorViewDelegate: class {
     func veditorView(_ veditorView: VEditorView,
                      canUseTypingControl typingControl: VEditorTypingControlView) -> Bool
     func veditorViewDidStyleChanged(_ veditorView: VEditorView)
+    func veditorViewDidSetup(_ veditorView: VEditorView)
+    func veditorViewDidBecomeFirstResponder(_ veditorView: VEditorView)
 }
 
 extension Reactive where Base: VEditorView {
@@ -88,6 +90,13 @@ open class VEditorView: UIView {
     
     open var activeTextView: VEditorTextView? {
         return activeTextCell?.textView
+    }
+
+    private var firstTextView: VEditorTextView? {
+        return stackView.arrangedSubviews
+            .compactMap({ $0 as? VEditorTextCell })
+            .map({ $0.textView })
+            .first
     }
     
     public let parser: VEditorParser
@@ -505,14 +514,6 @@ extension VEditorView {
      - control: Dismiss keyboard button
      */
     @discardableResult open func observeKeyboardEvent(_ control: UIControl?) -> Self {
-        NotificationCenter.default.addObserver(self,
-                                               selector: #selector(keyboardWillShow),
-                                               name: UIResponder.keyboardWillShowNotification,
-                                               object: nil)
-        NotificationCenter.default.addObserver(self,
-                                               selector: #selector(keyboardWillHide),
-                                               name: UIResponder.keyboardWillHideNotification,
-                                               object: nil)
         control?.addTarget(self,
                            action: #selector(keyboardDismissIfNeeds),
                            for: .touchUpInside)
@@ -527,21 +528,7 @@ extension VEditorView {
         cell.textView.resignFirstResponder()
         self.activeTextCell = nil
     }
-    
-    /**
-     Keyboard will show
-     */
-    @objc open func keyboardWillShow(notification: Notification) {
-        self.enableAllOfTypingControls()
-    }
-    
-    /**
-     Keyboard will show
-     */
-    @objc open func keyboardWillHide(notification: Notification) {
-        self.disableAllOfTypingControls()
-    }
-    
+
     /**
      Is empty content
      */
@@ -561,6 +548,24 @@ extension VEditorView {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return text.isEmpty
         }
+    }
+    
+    open override var isFirstResponder: Bool {
+        return stackView.arrangedSubviews
+            .compactMap({ $0 as? VEditorTextCell })
+            .contains(where: { $0.textView.isFirstResponder })
+    }
+
+    open func addActiveXML(_ activeXML: String, range: NSRange) {
+        let initialStyle = VEditorStyle([.extraAttributes([VEditorAttributeKey: [activeXML]])])
+          
+        let attribute: VEditorStyleAttribute = [activeXML]
+            .compactMap({ self.editorRule.paragraphStyle($0, attributes: [:]) })
+            .reduce(initialStyle, { result, style -> VEditorStyle in
+                return result.byAdding(stringStyle: style)
+            }).attributes
+
+       self.firstTextView?.addTypingAttribute(attribute, range: range)
     }
 }
 
@@ -592,6 +597,7 @@ extension VEditorView {
         guard !sender.isExternalHandler else { return }
         guard loadActiveTextCell() != nil else { return }
         guard delegate?.veditorView(self, canUseTypingControl: sender) == true else { return }
+        guard isFirstResponder else { return }
 
         let isActive: Bool = sender.isSelected
         let currentXMLTag: String = sender.xmlTag
@@ -714,6 +720,7 @@ extension VEditorView {
                     self.editorStatusRelay.accept(.some)
                     self.editorContents = contents
                     self.setupStackView()
+                    self.delegate?.veditorViewDidSetup(self)
                 case .error(let error):
                     self.editorStatusRelay.accept(.error(error))
                 }
@@ -769,8 +776,9 @@ extension VEditorView {
         case let textCell as VEditorTextCell:
             textCell.rx.becomeActive
                 .subscribe(onNext: { [weak self, weak textCell] _ in
-                    guard let cell = textCell else { return }
-                    self?.fetchNewActiveTextView(cell)
+                    guard let cell = textCell, let self = self else { return }
+                    self.delegate?.veditorViewDidBecomeFirstResponder(self)
+                    self.fetchNewActiveTextView(cell)
                 })
                 .disposed(by: textCell.disposeBag)
         case let mediaCell as VEditorMediaCell:
