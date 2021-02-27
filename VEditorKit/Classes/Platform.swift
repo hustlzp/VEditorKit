@@ -8,7 +8,6 @@
 
 import BonMot
 import RxSwift
-import AsyncDisplayKit
 
 public typealias VEditorStyleAttribute = BonMot.StyleAttributes
 public typealias VEditorStyle = BonMot.StringStyle
@@ -75,17 +74,6 @@ extension VEditorRule {
             let attr = self.paragraphStyle(xml, attributes: [:]) else { return nil }
         return attr.byAdding([.link(url), .extraAttributes([VEditorAttributeKey: [xml]])]).attributes
     }
-}
-
-// MARK: VEditotKit EditorNodeDelegate
-public protocol VEditorNodeDelegate: class {
-    
-    func getRegisterTypingControls() -> [VEditorTypingControlNode]?
-    func dismissKeyboardNode() -> ASControlNode?
-    func placeholderCellNode(_ content: VEditorPlaceholderContent,
-                             indexPath: IndexPath) -> VEditorMediaPlaceholderNode?
-    func contentCellNode(_ content: VEditorContent,
-                         indexPath: IndexPath) -> ASCellNode?
 }
 
 // MARK: - VEditor Regex Text Atttribute Apply Delegate

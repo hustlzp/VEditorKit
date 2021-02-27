@@ -17,11 +17,15 @@ enum VEditorTextViewTypingAction {
     case highlight
 }
 
+public protocol VEditorTextViewDelegate: AnyObject {
+    func textViewDidChange(_ textView: VEditorTextView)
+}
+
 extension Reactive where Base: VEditorTextView {
     
     public var currentSelectionXMLTags: Observable<[String]> {
         return base.currentSelectionXMLTagsRelay
-            .throttle(0.1, scheduler: MainScheduler.instance)
+            .throttle(.milliseconds(100), scheduler: MainScheduler.instance)
     }
 
     public var becomeActive: Observable<Void> {
@@ -38,9 +42,10 @@ extension Reactive where Base: VEditorTextView {
 }
 
 open class VEditorTextView: KMPlaceholderTextView {
-
+    public weak var textViewDelegate: VEditorTextViewDelegate?
     open var isEdit: Bool = true
     public let becomeActiveRelay = PublishRelay<Void>()
+    public let resignFirstResponderRelay = PublishRelay<Void>()
     
     internal let rule: VEditorRule
     internal let currentSelectionXMLTagsRelay = PublishRelay<[String]>()
@@ -144,7 +149,11 @@ open class VEditorTextView: KMPlaceholderTextView {
         
         menuController.menuItems = []
         
-        return super.resignFirstResponder()
+        let didResignFirstResponder = super.resignFirstResponder()
+        if didResignFirstResponder {
+            self.resignFirstResponderRelay.accept(())
+        }
+        return didResignFirstResponder
     }
     
     @objc private func bold() {
@@ -188,6 +197,7 @@ extension VEditorTextView: UITextViewDelegate {
         }
         currentShouldChangeTextInRange = nil
         currentReplacementText = nil
+        textViewDelegate?.textViewDidChange(self)
     }
 
     public func textViewDidChangeSelection(_ textView: UITextView) {

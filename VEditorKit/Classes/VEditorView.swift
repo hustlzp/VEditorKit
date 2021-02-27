@@ -19,6 +19,7 @@ public protocol VEditorViewDelegate: class {
     func veditorViewDidStyleChanged(_ veditorView: VEditorView)
     func veditorViewDidSetup(_ veditorView: VEditorView)
     func veditorViewDidBecomeFirstResponder(_ veditorView: VEditorView)
+    func veditorViewDidResignFirstResponder(_ veditorView: VEditorView)
 }
 
 extension Reactive where Base: VEditorView {
@@ -99,6 +100,13 @@ open class VEditorView: UIView {
             .first
     }
     
+    private var firstResponderTextView: VEditorTextView? {
+        return stackView.arrangedSubviews
+            .compactMap({ $0 as? VEditorTextCell })
+            .map({ $0.textView })
+            .first(where: { $0.isFirstResponder })
+    }
+    
     public let parser: VEditorParser
     public let editorRule: VEditorRule
     open var editorContents: [VEditorContent] = []
@@ -111,6 +119,14 @@ open class VEditorView: UIView {
     private let synchronizeContentLock = NSLock()
 
     private var cells: [String: UITableViewCell] = [:]
+    
+    public var canUndo: Bool {
+        return firstResponderTextView?.undoManager?.canUndo ?? false
+    }
+    
+    public var canRedo: Bool {
+        return firstResponderTextView?.undoManager?.canRedo ?? false
+    }
     
     public init(editorRule: VEditorRule,
                 controlAreaView: UIView?,
@@ -148,6 +164,14 @@ open class VEditorView: UIView {
 }
 
 extension VEditorView {
+    open func undo() {
+        firstResponderTextView?.undoManager?.undo()
+    }
+    
+    open func redo() {
+        firstResponderTextView?.undoManager?.redo()
+    }
+    
     /**
      Register Typing Controls
      
@@ -779,6 +803,14 @@ extension VEditorView {
                     guard let cell = textCell, let self = self else { return }
                     self.delegate?.veditorViewDidBecomeFirstResponder(self)
                     self.fetchNewActiveTextView(cell)
+                })
+                .disposed(by: textCell.disposeBag)
+            textCell.resignFirstResponderRelay
+                .subscribe(onNext: { [weak self] _ in
+                    guard let self = self else { return }
+                    if self.firstResponderTextView == nil {
+                        self.delegate?.veditorViewDidResignFirstResponder(self)
+                    }
                 })
                 .disposed(by: textCell.disposeBag)
         case let mediaCell as VEditorMediaCell:
