@@ -434,6 +434,7 @@ extension VEditorView {
      - packageTag: capsule tag for output xml content string
      */
     open func buildXML(_ customRule: VEditorRule? = nil, packageTag: String) -> String? {
+        synchronizeFetchContents()
         return VEditorXMLBuilder.shared
             .buildXML(self.editorContents,
                       rule: customRule ?? editorRule,

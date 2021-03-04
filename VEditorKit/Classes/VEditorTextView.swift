@@ -60,19 +60,21 @@ open class VEditorTextView: KMPlaceholderTextView {
         public static let HorizonalTextInset: CGFloat = 5
         public static let VerticalTextInset: CGFloat = 8
     }
-
-    public required init(_ rule: VEditorRule,
-                         isEdit: Bool,
-                         placeholderText: NSAttributedString?,
-                         attributedText: NSAttributedString) {
-        self.isEdit = isEdit
+    
+    public required init(
+        _ rule: VEditorRule,
+        isEditable: Bool,
+        placeholderText: NSAttributedString?,
+        attributedText: NSAttributedString
+    ) {
+        self.isEdit = isEditable
         self.rule = rule
         
         super.init(frame: .zero, textContainer: nil)
         
         delegate = self
         isScrollEnabled = false
-        self.isEditable = isEdit
+        self.isEditable = isEditable
         self.attributedText = attributedText
         self.placeholderString = placeholderText
         self.textContainer.lineFragmentPadding = Constant.HorizonalTextInset

@@ -54,18 +54,20 @@ open class VEditorTextCell: UIView {
     }
     
     public required init(
-        isEdit: Bool,
+        isEditable: Bool,
         placeholderText: NSAttributedString?,
         attributedText: NSAttributedString,
         rule: VEditorRule,
         regexDelegate: VEditorRegexApplierDelegate? = nil,
         automaticallyGenerateLinkPreview: Bool = false
     ) {
-        self.isEdit = isEdit
-        self.textView = VEditorTextView(rule,
-                                        isEdit: isEdit,
-                                        placeholderText: placeholderText,
-                                        attributedText: attributedText)
+        self.isEdit = isEditable
+        self.textView = VEditorTextView(
+            rule,
+            isEditable: isEditable,
+            placeholderText: placeholderText,
+            attributedText: attributedText
+        )
         super.init(frame: .zero)
         
         textView.rx.textEmptied
