@@ -77,6 +77,7 @@ open class VEditorTextView: KMPlaceholderTextView {
         self.isEditable = isEditable
         self.attributedText = attributedText
         self.placeholderString = placeholderText
+        self.dataDetectorTypes = .link
         self.textContainer.lineFragmentPadding = Constant.HorizonalTextInset
         self.textContainerInset = UIEdgeInsets(top: Constant.VerticalTextInset,
                                                left: 0,
@@ -122,7 +123,7 @@ open class VEditorTextView: KMPlaceholderTextView {
 
     override open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         print(action.description)
-        if ["_addShortcut:", "_transliterateChinese:", "_define:"].firstIndex(of: action.description) != nil {
+        if ["_addShortcut:", "_transliterateChinese:"].firstIndex(of: action.description) != nil {
             return false
         } else {
             return super.canPerformAction(action, withSender: sender)
