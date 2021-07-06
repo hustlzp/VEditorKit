@@ -77,7 +77,7 @@ extension VEditorRule {
 }
 
 // MARK: - VEditor Regex Text Atttribute Apply Delegate
-public protocol VEditorRegexApplierDelegate: class {
+public protocol VEditorRegexApplierDelegate: AnyObject {
     
     var allPattern: [String] { get }
     func paragraphStyle(pattern: String) -> VEditorStyle?

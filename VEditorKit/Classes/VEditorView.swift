@@ -9,7 +9,7 @@ import UIKit
 import RxSwift
 import RxCocoa
 
-public protocol VEditorViewDelegate: class {
+public protocol VEditorViewDelegate: AnyObject {
     func getRegisterTypingControls() -> [VEditorTypingControlView]?
     func dismissKeyboardButton() -> UIControl?
     func contentCell(_ content: VEditorContent,
@@ -814,21 +814,6 @@ extension VEditorView {
                     }
                 })
                 .disposed(by: textCell.disposeBag)
-        case let mediaCell as VEditorMediaCell:
-            guard mediaCell.isEdit else { break }
-            
-            mediaCell.didTapDeleteObservable
-                .compactMap { (_) -> Int? in
-                    return self.stackView.indexForSubview(mediaCell)
-                }.bind(to: self.rx.deleteContent(animated: true))
-                .disposed(by: mediaCell.disposeBag)
-            
-            mediaCell.didTapTextInsertObservable
-                .compactMap({ (_) -> Int? in
-                    return self.stackView.indexForSubview(mediaCell)
-                })
-                .bind(to: self.rx.insertText(animated: true))
-                .disposed(by: mediaCell.disposeBag)
         default:
             break
         }
