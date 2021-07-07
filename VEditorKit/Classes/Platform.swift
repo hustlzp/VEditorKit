@@ -24,13 +24,6 @@ extension NSAttributedString: VEditorContent { }
 
 public let VEditorAttributeKey: NSAttributedString.Key = .init(rawValue: "VEditorKit.AttributeKey")
 
-public protocol VEditorMediaContent: VEditorContent {
-    
-    var xmlTag: String { get }
-    init(_ xmlTag: String, attributes: [String: String])
-    func parseAttributeToXML() -> [String: String] // parseto xml attribute from media content
-}
-
 public struct VEditorPlaceholderContent: VEditorContent {
     public var xmlTag: String
     public var model: Any
@@ -51,7 +44,6 @@ public protocol VEditorRule {
     var defaultStyle: VEditorStyle { get }
     var defaultLineHeight: CGFloat { get }
     func paragraphStyle(_ xmlTag: String, attributes: [String: String]) -> VEditorStyle?
-    func build(_ xmlTag: String, attributes: [String: String]) -> VEditorMediaContent?
     func parseAttributeToXML(_ xmlTag: String, attributes: [NSAttributedString.Key: Any]) -> [String: String]?
     
     func enableTypingXMLs(_ inActiveXML: String) -> [String]?

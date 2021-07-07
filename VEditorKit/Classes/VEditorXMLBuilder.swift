@@ -22,10 +22,6 @@ public final class VEditorXMLBuilder {
         
         for content in contents {
             switch content {
-            case let mediaContent as VEditorMediaContent:
-                let tag = mediaContent.xmlTag
-                let attributes = mediaContent.parseAttributeToXML()
-                xmlString += self.generateXMLTag(tag, scope: .selfClosing(attributes))
             case let attributedText as NSAttributedString:
                 xmlString += self.parseAttributedStringToXML(attributedText, rule: rule)
             default:
@@ -34,7 +30,8 @@ public final class VEditorXMLBuilder {
         }
         
         xmlString = xmlString.squeezXMLString(rule)
-        
+
+        // 移除多余的元素
         for xml in rule.allXML {
             let open = self.generateXMLTag(xml, scope: .open(nil))
             let close = self.generateXMLTag(xml, scope: .close)
@@ -79,7 +76,8 @@ public final class VEditorXMLBuilder {
                                     guard !content.isEmpty else { return }
                                     
                                     guard let tags = (attributes[VEditorAttributeKey] as? [String])?
-                                        .filter({ $0 != rule.defaultStyleXMLTag }) else {
+                                        .filter({ $0 != rule.defaultStyleXMLTag }),
+                                          tags.count > 0 else {
                                             xmlString += content
                                             return
                                     }

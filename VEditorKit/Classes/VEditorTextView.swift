@@ -278,19 +278,22 @@ private class XmlTagWithRanges {
         let ranges = self.ranges
         guard ranges.count > 0 else { return false }
 
-        var currentLocation = 0
+        var startLocation = 0
+        var length = 0
         for (index, range) in ranges.enumerated() {
             if index == 0 {
-                currentLocation = range.location + range.length
+                startLocation = range.location
+                length = range.length
             } else {
-                if currentLocation != range.location {
+                if (startLocation + length) != range.location {
                     return false
                 } else {
-                    currentLocation += range.length
+                    length += range.length
                 }
             }
         }
 
-        return currentLocation == (rangeToMatch.location + rangeToMatch.length)
+        return startLocation == rangeToMatch.location
+            && length == rangeToMatch.length
     }
 }

@@ -105,10 +105,13 @@ public final class VEditorParser: NSObject, XMLStyler {
                     mutableStyle = style
                 }
                 
-                // *** Merge topStyle cached xmlTags list with current xmlTag ***
-                if let cachedXmlTags = currentStyle.attributes[VEditorAttributeKey] as? [String],
-                    !cachedXmlTags.contains(name) {
-                    mutableStyle.add(extraAttributes: [VEditorAttributeKey: [name] + cachedXmlTags])
+                // *** Merge topStyle xmlTags list with current xmlTag ***
+                if let currentXmlTags = currentStyle.attributes[VEditorAttributeKey] as? [String] {
+                    if currentXmlTags.contains(name) {
+                        mutableStyle.add(extraAttributes: [VEditorAttributeKey: currentXmlTags])
+                    } else {
+                        mutableStyle.add(extraAttributes: [VEditorAttributeKey: [name] + currentXmlTags])
+                    }
                 } else {
                     mutableStyle.add(extraAttributes: [VEditorAttributeKey: [name]])
                 }
@@ -127,34 +130,15 @@ public final class VEditorParser: NSObject, XMLStyler {
                 break
             }
         }
-        for rule in styleRules {
-            if case let .styles(namedStyles) = rule {
-                return namedStyles.style(forName: name)
-            }
-        }
         return nil
     }
     
     public func prefix(forElement name: String,
                        attributes: [String: String]) -> Composable? {
-        for rule in styleRules {
-            switch rule {
-            case let .enter(string, composable) where string == name:
-                return composable
-            default: break
-            }
-        }
         return nil
     }
     
     public func suffix(forElement name: String) -> Composable? {
-        for rule in styleRules {
-            switch rule {
-            case let .exit(string, composable) where string == name:
-                return composable
-            default: break
-            }
-        }
         return nil
     }
 }
@@ -203,8 +187,6 @@ internal class VEditorContentParser: NSObject, XMLParserDelegate {
                 attributes attributeDict: [String : String] = [:]) {
         if parserRule.paragraphStyle(elementName, attributes: attributeDict) != nil {
             self.contents.append("<\(elementName) \(attributeDict.xmlAttributeToString())>")
-        } else if let build = parserRule.build(elementName, attributes: attributeDict) {
-            self.contents.append(build)
         }
     }
     
@@ -224,6 +206,7 @@ internal class VEditorContentParser: NSObject, XMLParserDelegate {
     }
     
     func parserDidEndDocument(_ parser: XMLParser) {
+        // 合并所有相邻的 string
         self.contents = contents.reduce([], { result, item -> [VEditorContent] in
             var result: [VEditorContent] = result
             if result.last is String,
