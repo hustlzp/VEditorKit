@@ -11,31 +11,14 @@ import BonMot
 import RxSwift
 import RxCocoa
 
-struct AssociatedKeys {
-    static var uniqueId: UInt8 = 0
-}
-
 public protocol VEditorContent {
-    func getUniqueId() -> String
-}
-
-public extension VEditorContent {
-    func getUniqueId() -> String {
-        if let value = objc_getAssociatedObject(self, &AssociatedKeys.uniqueId) as? String {
-            return value
-        } else {
-            let value = UUID().uuidString
-            objc_setAssociatedObject(self, &AssociatedKeys.uniqueId, value, objc_AssociationPolicy.OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-            return value
-        }
-    }
 }
 
 extension String: VEditorContent { }
 
 public extension Reactive where Base: VEditorParser {
     
-    public var result: Observable<VEditorParserResultScope> {
+    var result: Observable<VEditorParserResultScope> {
         return base.resultRelay.asObservable()
     }
 }

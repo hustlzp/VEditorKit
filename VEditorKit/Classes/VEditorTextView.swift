@@ -75,7 +75,6 @@ open class VEditorTextView: KMPlaceholderTextView {
         delegate = self
         isScrollEnabled = false
         self.isEditable = isEditable
-        self.attributedText = attributedText
         self.placeholderString = placeholderText
         self.dataDetectorTypes = .link
         self.textContainer.lineFragmentPadding = Constant.HorizonalTextInset
@@ -83,13 +82,7 @@ open class VEditorTextView: KMPlaceholderTextView {
                                                left: 0,
                                                bottom: Constant.VerticalTextInset,
                                                right: 0)
-        // 修复 attributedText.string 为空时，
-        // UITextView 字体过小的 BUG
-        if attributedText.string.isEmpty {
-            self.attributedText = " ".styled(with: rule.defaultStyle)
-            self.attributedText = "".styled(with: rule.defaultStyle)
-        }
-
+        updateAttributedText(attributedText)
         self.snp.makeConstraints { (make) in
             make.height.greaterThanOrEqualTo(minimumTextContainerTextLineHeight())
         }
@@ -97,6 +90,16 @@ open class VEditorTextView: KMPlaceholderTextView {
 
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    open func updateAttributedText(_ attributedText: NSAttributedString) {
+        self.attributedText = attributedText
+        // 修复 attributedText.string 为空时，
+        // UITextView 字体过小的 BUG
+        if attributedText.string.isEmpty {
+            self.attributedText = " ".styled(with: rule.defaultStyle)
+            self.attributedText = "".styled(with: rule.defaultStyle)
+        }
     }
 
     override open func caretRect(for position: UITextPosition) -> CGRect {

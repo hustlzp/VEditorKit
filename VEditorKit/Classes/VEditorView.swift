@@ -12,14 +12,13 @@ import RxCocoa
 public protocol VEditorViewDelegate: AnyObject {
     func getRegisterTypingControls() -> [VEditorTypingControlView]?
     func dismissKeyboardButton() -> UIControl?
-    func contentCell(_ content: VEditorContent,
-                     index: Int) -> UIView?
     func veditorView(_ veditorView: VEditorView,
                      canUseTypingControl typingControl: VEditorTypingControlView) -> Bool
     func veditorViewDidStyleChanged(_ veditorView: VEditorView)
     func veditorViewDidSetup(_ veditorView: VEditorView)
     func veditorViewDidBecomeFirstResponder(_ veditorView: VEditorView)
     func veditorViewDidResignFirstResponder(_ veditorView: VEditorView)
+    func veditorView(_ veditorView: VEditorView, textViewDidChange textView: VEditorTextView)
 }
 
 open class VEditorView: UIView {
@@ -30,63 +29,48 @@ open class VEditorView: UIView {
         case error(Error?)
     }
     
-    public enum MediaAppendScope {
-        case automatic
-        case last
-        case first
-        case insert(Int)
-    }
-    
-    internal enum VEditorAttributeControlScope {
-        case controlTap(Bool, String)
-        case selection
-    }
-    
-    private enum ContentFetchIndexScope {
-        case index(Int)
-        case splitIndex(Int)
-    }
-    
-    open lazy var stackView: UIStackView = {
-        let view = UIStackView()
-        view.axis = .vertical
-        return view
-    }()
-    
     open var controlAreaView: UIView? {
         didSet {
             self.setNeedsLayout()
         }
     }
-    
-    open weak var activeTextCell: VEditorTextCell? {
-        didSet {
-            self.observeActiveTextView()
-        }
-    }
-    
-    open var activeTextIndex: Int? {
-        guard let cell = activeTextCell else { return nil }
-        return stackView.indexForSubview(cell)
-    }
-    
-    open var activeTextView: VEditorTextView? {
-        return activeTextCell?.textView
-    }
 
-    private var firstTextView: VEditorTextView? {
-        return stackView.arrangedSubviews
-            .compactMap({ $0 as? VEditorTextCell })
-            .map({ $0.textView })
-            .first
-    }
+    open lazy var textView: VEditorTextView = {
+        return textCell.textView
+    }()
     
-    private var firstResponderTextView: VEditorTextView? {
-        return stackView.arrangedSubviews
-            .compactMap({ $0 as? VEditorTextCell })
-            .map({ $0.textView })
-            .first(where: { $0.isFirstResponder })
-    }
+    open lazy var textCell: VEditorTextCell = {
+        let placeholderText = placeholder?.styled(with: editorRule.placeholderStyle)
+        let textCell = VEditorTextCell(
+            isEditable: isEditable,
+            placeholderText: placeholderText,
+            attributedText: NSAttributedString(),
+            rule: editorRule
+        )
+        textCell.delegate = self
+        let textViewContentInset = textCell.textViewContentInset
+        textCell.setContentInsets(
+            UIEdgeInsets(
+                top: 0,
+                left: horizonalSpacing - textViewContentInset.left,
+                bottom: 0,
+                right: horizonalSpacing - textViewContentInset.right
+            )
+        )
+        textCell.rx.becomeActive
+            .subscribe(onNext: { [weak self, weak textCell] _ in
+                guard let cell = textCell, let self = self else { return }
+                self.delegate?.veditorViewDidBecomeFirstResponder(self)
+            })
+            .disposed(by: textCell.disposeBag)
+        textCell.resignFirstResponderRelay
+            .subscribe(onNext: { [weak self] _ in
+                guard let self = self else { return }
+                self.delegate?.veditorViewDidResignFirstResponder(self)
+            })
+            .disposed(by: textCell.disposeBag)
+        return textCell
+    }()
     
     public let parser: VEditorParser
     public let editorRule: VEditorRule
@@ -98,24 +82,34 @@ open class VEditorView: UIView {
     private var typingControls: [VEditorTypingControlView] = []
     private var activeTextDisposeBag = DisposeBag()
     private let synchronizeContentLock = NSLock()
-
-    private var cells: [String: UITableViewCell] = [:]
     
     public var canUndo: Bool {
-        return firstResponderTextView?.undoManager?.canUndo ?? false
+        return textCell.textView.undoManager?.canUndo ?? false
     }
     
     public var canRedo: Bool {
-        return firstResponderTextView?.undoManager?.canRedo ?? false
+        return textCell.textView.undoManager?.canRedo ?? false
     }
+
+    private let placeholder: String?
+    private let isEditable: Bool
+    private let horizonalSpacing: CGFloat
     
-    public init(editorRule: VEditorRule,
-                controlAreaView: UIView?,
-                delegate: VEditorViewDelegate) {
+    public init(
+        editorRule: VEditorRule,
+        controlAreaView: UIView?,
+        delegate: VEditorViewDelegate,
+        placeholder: String?,
+        isEditable: Bool,
+        horizonalSpacing: CGFloat
+    ) {
         self.controlAreaView = controlAreaView
         self.parser = VEditorParser(rule: editorRule)
         self.editorRule = editorRule
         self.delegate = delegate
+        self.placeholder = placeholder
+        self.isEditable = isEditable
+        self.horizonalSpacing = horizonalSpacing
         super.init(frame: .zero)
         setupUserInterface()
     }
@@ -128,7 +122,7 @@ open class VEditorView: UIView {
 
     private func setupUserInterface() {
         self.backgroundColor = .white
-        addSubview(stackView)
+        addSubview(textCell)
         self.rxInitParser()
         
         if let typingControls = self.delegate?.getRegisterTypingControls() {
@@ -137,7 +131,7 @@ open class VEditorView: UIView {
         
         self.observeKeyboardEvent(self.delegate?.dismissKeyboardButton())
 
-        stackView.snp.makeConstraints { (make) in
+        textCell.snp.makeConstraints { make in
             make.edges.equalToSuperview()
         }
     }
@@ -145,11 +139,11 @@ open class VEditorView: UIView {
 
 extension VEditorView {
     open func undo() {
-        firstResponderTextView?.undoManager?.undo()
+        textCell.textView.undoManager?.undo()
     }
     
     open func redo() {
-        firstResponderTextView?.undoManager?.redo()
+        textCell.textView.undoManager?.redo()
     }
     
     /**
@@ -167,44 +161,6 @@ extension VEditorView {
             control.addTarget(self, action: #selector(didTapTypingControl(_:)), for: .touchUpInside)
         }
         return self
-    }
-    
-    /**
-     Load already active(firstResponder) textView from cells
-     
-     - returns: ActiveTextView from first responder cell
-     */
-    open func loadActiveTextCell() -> VEditorTextCell? {
-        guard self.activeTextCell == nil else {
-            return self.activeTextCell
-        }
-
-        return stackView.arrangedSubviews
-            .compactMap({ $0 as? VEditorTextCell })
-            .filter({ $0.textView.isFirstResponder })
-            .first
-    }
-
-    /**
-     Fetch new activeTextView with resign before activeTextView
-     
-     - parameters:
-     - cell: new active textView
-     */
-    open func fetchNewActiveTextView(_ cell: VEditorTextCell) {
-        // NOTE: filter duplicated
-        guard self.activeTextCell != cell else { return }
-        self.activeTextView?.resignFirstResponder()
-        self.activeTextCell = cell
-        cell.textView.becomeFirstResponder()
-    }
-    
-    /**
-     resign current activeTextView
-     */
-    open func resignActiveTextView() {
-        self.activeTextView?.resignFirstResponder()
-        self.activeTextCell = nil
     }
 
     /**
@@ -252,17 +208,10 @@ extension VEditorView {
      - section: editor target section
      - complate: complate syncronize callback
      */
-    open func synchronizeFetchContents() {
+    private func synchronizeFetchContents() {
         defer { self.synchronizeContentLock.unlock() }
         self.synchronizeContentLock.lock()
-
-        stackView.arrangedSubviews
-            .compactMap({ $0 as? VEditorTextCell })
-            .forEach { (cell) in
-                guard let index = stackView.indexForSubview(cell) else { return }
-                let currentAttributedText = cell.textView.textStorage.attributedString()
-                self.editorContents[index] = currentAttributedText
-        }
+        self.editorContents = [textCell.textView.textStorage.attributedString()]
     }
     
     /**
@@ -282,36 +231,18 @@ extension VEditorView {
      Dismiss Keyboard from ActiveTextView
      */
     @objc open func keyboardDismissIfNeeds() {
-        guard let cell = self.loadActiveTextCell() else { return }
-        cell.textView.resignFirstResponder()
-        self.activeTextCell = nil
+        _ = textCell.resignFirstResponder()
     }
 
     /**
      Is empty content
      */
     open var isEmpty: Bool {
-        let allAreTextCell = stackView.arrangedSubviews
-            .allSatisfy({ $0.isKind(of: VEditorTextCell.self) })
-        if !allAreTextCell {
-            return false
-        }
-
-        let textViews = stackView.arrangedSubviews
-            .compactMap({ $0 as? VEditorTextCell })
-            .map({ $0.textView })
-
-        return textViews.allSatisfy { (textView) -> Bool in
-            let text = (textView.text ?? "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty
-        }
+        return (textCell.textView.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     
     open override var isFirstResponder: Bool {
-        return stackView.arrangedSubviews
-            .compactMap({ $0 as? VEditorTextCell })
-            .contains(where: { $0.textView.isFirstResponder })
+        return textCell.isFirstResponder
     }
 
     open func addActiveXML(_ activeXML: String, range: NSRange) {
@@ -323,7 +254,7 @@ extension VEditorView {
                 return result.byAdding(stringStyle: style)
             }).attributes
 
-       self.firstTextView?.addTypingAttribute(attribute, range: range)
+        self.textCell.textView.addTypingAttribute(attribute, range: range)
     }
 }
 
@@ -332,19 +263,14 @@ extension VEditorView {
     internal func observeActiveTextView() {
         self.activeTextDisposeBag = DisposeBag()
         
-        activeTextView?.rx.currentSelectionXMLTags
+        textCell.textView.rx.currentSelectionXMLTags
             .subscribe(onNext: { [weak self] activeXMLs in
                 self?.typingControls.forEach({ control in
                     control.isSelected = activeXMLs.contains(control.xmlTag)
                 })
             }).disposed(by: activeTextDisposeBag)
-        
-        activeTextView?.rx.textEmptied
-            .subscribe(onNext: { [weak self] () in
-                self?.deleteUnnecessaryEditableTextIfNeeds(animated: false)
-            }).disposed(by: activeTextDisposeBag)
 
-        activeTextView?.rx.typingAction
+        textCell.textView.rx.typingAction
             .subscribe(onNext: { [weak self] (action) in
                 self?.applyTypingAction(action)
             }).disposed(by: activeTextDisposeBag)
@@ -352,7 +278,7 @@ extension VEditorView {
     
     @objc private func didTapTypingControl(_ sender: VEditorTypingControlView) {
         guard !sender.isExternalHandler else { return }
-        guard loadActiveTextCell() != nil else { return }
+        guard textCell.isFirstResponder else { return }
         guard delegate?.veditorView(self, canUseTypingControl: sender) == true else { return }
         guard isFirstResponder else { return }
 
@@ -362,11 +288,10 @@ extension VEditorView {
     }
 
     private func updateSelectionStyle(isAdd: Bool, xmlTag: String) {
-        guard let activeTextView = activeTextView else { return }
-
+        let textView = textCell.textView
         var range2Attribute = [NSRange: VEditorStyleAttribute]()
 
-        activeTextView.textStorage.enumerateAttributes(in: activeTextView.selectedRange, options: [], using: { (attributes, range, _) in
+        textView.textStorage.enumerateAttributes(in: textView.selectedRange, options: [], using: { (attributes, range, _) in
             var tags = (attributes[VEditorAttributeKey] as? [String]) ?? []
             if isAdd {
                 if !tags.contains(xmlTag) {
@@ -393,20 +318,10 @@ extension VEditorView {
         })
 
         for (range, attribute) in range2Attribute {
-            activeTextView.updateAttribute(attribute, atRange: range)
+            textView.updateAttribute(attribute, atRange: range)
         }
 
         delegate?.veditorViewDidStyleChanged(self)
-    }
-
-    private func deleteUnnecessaryEditableTextIfNeeds(animated: Bool) {
-        guard let index = self.activeTextIndex,
-            self.editorContents.count > 1,
-            index != self.editorContents.count - 1 else { return }
-
-        self.resignActiveTextView()
-        self.editorContents.remove(at: index)
-        self.stackView.removeSubview(at: index)
     }
 
     private func rxInitParser() {
@@ -417,52 +332,14 @@ extension VEditorView {
                 case .success(let contents):
                     self.editorStatusRelay.accept(.some)
                     self.editorContents = contents
-                    self.setupStackView()
+                    if let attributedText = contents.first as? NSAttributedString {
+                        self.textCell.textView.updateAttributedText(attributedText)
+                    }
                     self.delegate?.veditorViewDidSetup(self)
                 case .error(let error):
                     self.editorStatusRelay.accept(.error(error))
                 }
             }).disposed(by: disposeBag)
-    }
-
-    private func setupStackView() {
-        stackView.arrangedSubviews.forEach { (view) in
-            stackView.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-
-        for (index, content) in editorContents.enumerated() {
-            if let cell = createCell(content, index: index) {
-                stackView.addArrangedSubview(cell)
-            }
-        }
-    }
-
-    private func createCell(_ content: VEditorContent, index: Int) -> UIView? {
-        guard let cell = delegate?.contentCell(content, index: index) else { return nil }
-        
-        switch cell {
-        case let textCell as VEditorTextCell:
-            textCell.rx.becomeActive
-                .subscribe(onNext: { [weak self, weak textCell] _ in
-                    guard let cell = textCell, let self = self else { return }
-                    self.delegate?.veditorViewDidBecomeFirstResponder(self)
-                    self.fetchNewActiveTextView(cell)
-                })
-                .disposed(by: textCell.disposeBag)
-            textCell.resignFirstResponderRelay
-                .subscribe(onNext: { [weak self] _ in
-                    guard let self = self else { return }
-                    if self.firstResponderTextView == nil {
-                        self.delegate?.veditorViewDidResignFirstResponder(self)
-                    }
-                })
-                .disposed(by: textCell.disposeBag)
-        default:
-            break
-        }
-
-        return cell
     }
 
     private func applyTypingAction(_ action: VEditorTextViewTypingAction) {
@@ -479,24 +356,11 @@ extension VEditorView {
         if let control = control {
             didTapTypingControl(control)
         }
-        activeTextView?.resignFirstResponder()
-        activeTextView?.selectedTextRange = nil
     }
 }
 
-extension UIStackView {
-    internal func indexForSubview(_ subview: UIView) -> Int? {
-        return arrangedSubviews.firstIndex(of: subview)
-    }
-
-    internal func removeSubview(at index: Int) {
-        guard index >= 0, index <= arrangedSubviews.count - 1 else { return }
-        let view = arrangedSubviews[index]
-        removeArrangedSubview(view)
-    }
-
-    internal func subview(at index: Int) -> UIView? {
-        guard index >= 0, index <= arrangedSubviews.count - 1 else { return nil }
-        return arrangedSubviews[index]
+extension VEditorView: VEditorTextCellDelegate {
+    public func textViewDidChange(_ textView: VEditorTextView) {
+        delegate?.veditorView(self, textViewDidChange: textView)
     }
 }

@@ -13,10 +13,6 @@ extension Reactive where Base: VEditorTextCell {
     public var becomeActive: Observable<Void> {
         return base.textView.rx.becomeActive.asObservable()
     }
-    
-    public var deleted: Observable<Void> {
-        return base.deleteRelay.asObservable()
-    }
 }
 
 public protocol VEditorTextCellDelegate: VEditorTextViewDelegate {
@@ -41,7 +37,6 @@ open class VEditorTextCell: UIView {
     public var isEdit: Bool = true
     public var textView: VEditorTextView
     public let disposeBag = DisposeBag()
-    public let deleteRelay = PublishRelay<Void>()
     public let resignFirstResponderRelay = PublishRelay<Void>()
     
     public var textViewContentInset: UIEdgeInsets {
@@ -69,10 +64,6 @@ open class VEditorTextCell: UIView {
             attributedText: attributedText
         )
         super.init(frame: .zero)
-        
-        textView.rx.textEmptied
-            .bind(to: deleteRelay)
-            .disposed(by: disposeBag)
         
         textView.resignFirstResponderRelay
             .bind(to: resignFirstResponderRelay)
@@ -104,4 +95,15 @@ open class VEditorTextCell: UIView {
         textView.undoManager?.redo()
     }
 
+    open override var isFirstResponder: Bool {
+        return textView.isFirstResponder
+    }
+
+    open override func becomeFirstResponder() -> Bool {
+        return textView.becomeFirstResponder()
+    }
+
+    open override func resignFirstResponder() -> Bool {
+        return textView.resignFirstResponder()
+    }
 }
