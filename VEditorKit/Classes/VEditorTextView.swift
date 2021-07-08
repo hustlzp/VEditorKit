@@ -240,6 +240,10 @@ extension VEditorTextView: UITextViewDelegate {
         textStorage.setAttributes(attribute, range: selectedRange)
     }
 
+    open func updateAttribute(_ attribute: VEditorStyleAttribute, atRange range: NSRange) {
+        textStorage.setAttributes(attribute, range: range)
+    }
+
     open func addTypingAttribute(_ attribute: VEditorStyleAttribute, range: NSRange) {
         guard range.location >= 0,
             range.length >= 0,

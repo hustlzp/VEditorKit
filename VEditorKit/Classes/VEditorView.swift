@@ -22,25 +22,6 @@ public protocol VEditorViewDelegate: AnyObject {
     func veditorViewDidResignFirstResponder(_ veditorView: VEditorView)
 }
 
-extension Reactive where Base: VEditorView {
-    
-    public var status: Observable<VEditorView.Status> {
-        return base.editorStatusRelay.asObservable()
-    }
-    
-    public func deleteContent(animated: Bool) -> Binder<Int?> {
-        return Binder(base) { vc, index in
-            vc.deleteTargetContent(index, animated: animated)
-        }
-    }
-    
-    public func insertText(animated: Bool) -> Binder<Int> {
-        return Binder(base) { vc, index in
-            vc.insertEditableTextIfNeeds(index, animated: animated)
-        }
-    }
-}
-
 open class VEditorView: UIView {
 
     public enum Status {
@@ -160,7 +141,6 @@ open class VEditorView: UIView {
             make.edges.equalToSuperview()
         }
     }
-
 }
 
 extension VEditorView {
@@ -186,7 +166,6 @@ extension VEditorView {
         for control in self.typingControls {
             control.addTarget(self, action: #selector(didTapTypingControl(_:)), for: .touchUpInside)
         }
-        self.disableAllOfTypingControls()
         return self
     }
     
@@ -205,22 +184,7 @@ extension VEditorView {
             .filter({ $0.textView.isFirstResponder })
             .first
     }
-    
-    /**
-     Convenience link insert on active text view selectedRange
-     
-     - parameters:
-     - url: Link URL
-     */
-    open func insertLinkOnActiveTextSelectedRange(_ url: URL) {
-        guard let range = self.activeTextView?.selectedRange,
-            let attr = self.editorRule.linkAttribute(url)  else { return }
-        self.activeTextView?.textStorage.setAttributes(attr, range: range)
-        let nextLocation = range.location + range.length + 1
-        // NOTE: selectedRange doesn't occur out of bounds crash :) don't worry
-        self.activeTextView?.selectedRange = .init(location: nextLocation, length: 0)
-    }
-    
+
     /**
      Fetch new activeTextView with resign before activeTextView
      
@@ -241,176 +205,6 @@ extension VEditorView {
     open func resignActiveTextView() {
         self.activeTextView?.resignFirstResponder()
         self.activeTextCell = nil
-    }
-    
-    /**
-     Convenience fetch new content
-     
-     - important: If you use automatic scope than work split text or append last
-     
-     - parameters:
-     - content: placeholder or media content etc
-     - scope: VEditorContent (insert, last, first, automatic)
-     - section: default is zero(0)
-     - scrollPosition: default is bottom
-     - animated: Animation, if you set false than doesn't work all of animation
-     */
-    open func fetchNewContent(_ content: VEditorContent,
-                              scope: MediaAppendScope,
-                              section: Int = 0,
-                              scrollPosition: UITableView.ScrollPosition = .bottom,
-                              animated: Bool = true) {
-        self.fetchNewContents([content],
-                              scope: scope,
-                              scrollPosition: scrollPosition,
-                              animated: animated)
-    }
-    
-    /**
-     Convenience fetch new contents
-     
-     - important: If you use automatic scope than work split text or append last
-     
-     - parameters:
-     - contents: Array of placeholder or media content etc
-     - scope: VEditorContent (insert, last, first, automatic)
-     - section: default is zero(0)
-     - scrollPosition: default is bottom
-     - animated: Animation, if you set false than doesn't work all of animation
-     */
-    open func fetchNewContents(_ contents: [VEditorContent],
-                               scope: MediaAppendScope,
-                               scrollPosition: UITableView.ScrollPosition = .bottom,
-                               animated: Bool = true) {
-        switch getContentFetchIndex(scope) {
-        case .index(let index):
-            self.insertContents(contents,
-                                index: index,
-                                scrollPosition: scrollPosition,
-                                animated: animated)
-        case .splitIndex(let index):
-            self.insertContents(contents,
-                                splitIndex: index,
-                                scrollPosition: scrollPosition,
-                                animated: animated)
-        }
-    }
-    
-    /**
-     Insertion Content Array
-     
-     - important: Do not pass NSAttributedString on content parameter
-     
-     - parameters:
-     - contents: Array of placeholder or media content
-     - indexPath: IndexPath
-     */
-    open func insertContents(_ contents: [VEditorContent],
-                             index: Int,
-                             scrollPosition: UITableView.ScrollPosition = .bottom,
-                             animated: Bool = true) {
-        guard self.isContentFetchAvailable(contents) else {
-            fatalError("VEditorFatalError: Do not pass NSAttributedString on content parameter")
-        }
-
-        var indexToInsert = index
-        for content in contents {
-            if let cell = createCell(content, index: indexToInsert) {
-                self.editorContents.insert(content, at: indexToInsert)
-                stackView.insertArrangedSubview(cell, at: indexToInsert)
-                indexToInsert += 1
-            }
-        }
-
-        // NOTE: ** automatically append textContent if last is mediaContent **
-        if !(self.editorContents.last is NSAttributedString) {
-            let emptyAttributedString = NSAttributedString(string: "")
-            if let cell = createCell(emptyAttributedString, index: self.editorContents.count) {
-                self.editorContents.append(emptyAttributedString)
-                stackView.addArrangedSubview(cell)
-            }
-        }
-
-        // TODO: scroll
-    }
-    
-    /**
-     Insertion Content with Text Split Index
-     
-     - important: Do not pass NSAttributedString on content parameter
-     
-     - parameters:
-     - content: Array of placeholder or media content
-     - splitIndex: SplitIndex on textView
-     */
-    open func insertContents(_ contents: [VEditorContent],
-                             splitIndex: Int,
-                             scrollPosition: UITableView.ScrollPosition = .bottom,
-                             animated: Bool = true) {
-        guard self.isContentFetchAvailable(contents) else {
-            fatalError("VEditorFatalError: Do not pass NSAttributedString on content parameter")
-        }
-        guard let index = self.activeTextIndex,
-            let attrText = self.activeTextView?.textStorage.attributedString() else { return }
-        
-        // STEP1: Split textStorage with replaceTextStorage
-        let length: Int = attrText.length
-        let prefixRange: NSRange = .init(location: 0, length: splitIndex)
-        let tailRange: NSRange = .init(location: splitIndex, length: length - splitIndex)
-        
-        let prefixAttrText = attrText.attributedSubstring(from: prefixRange)
-        let tailAttrText = attrText.attributedSubstring(from: tailRange)
-        
-        self.activeTextView?.textStorage.setAttributedString(prefixAttrText)
-        
-        // STEP2: Get VEditorContent with prepare update editor
-        let insertItems: [VEditorContent] = contents + [tailAttrText]
-        
-        if editorContents.count == index + 1 {
-            self.editorContents.append(contentsOf: insertItems)
-        } else {
-            self.editorContents.insert(contentsOf: insertItems, at: index + 1)
-        }
-        
-        let contentIndexs: [Int] = contents.enumerated().map({ _index, _ -> Int in
-            return index + 1 + _index
-        })
-        let splitedTextIndex: Int = (contentIndexs.last ?? 0) + 1
-        
-        // STEP3: Fetch Placeholder or MediaContent with splitted text
-
-        // TODO: create subview to insert at contentIndexs + [splitedTextIndex]
-
-        self.activeTextView?.setNeedsLayout()
-        if let cellView = self.stackView.subview(at: splitedTextIndex) as? VEditorTextCell {
-            self.fetchNewActiveTextView(cellView)
-        }
-
-        // TODO: scroll
-    }
-    
-    /**
-     Editable textView insertion if needs
-     
-     - parameters:
-     - indexPath: insert target indexPath
-     - with: UITableView rowAnimation, default is automatic
-     */
-    open func insertEditableTextIfNeeds(_ index: Int, animated: Bool) {
-        let beforeIndex: Int = max(0, index - 1)
-        guard !(self.editorContents[beforeIndex] is NSAttributedString) else { return }
-        var defaultAttributes = self.editorRule.defaultAttribute()
-        defaultAttributes[VEditorAttributeKey] = [self.editorRule.defaultStyleXMLTag]
-        let emptyAttributedText = NSAttributedString(string: "",
-                                                     attributes: defaultAttributes)
-        guard let cell = createCell(emptyAttributedText, index: index) else { return }
-        
-        self.editorContents.insert(emptyAttributedText, at: index)
-        self.stackView.insertArrangedSubview(cell, at: index)
-
-        if let textCell = cell as? VEditorTextCell {
-            self.fetchNewActiveTextView(textCell)
-        }
     }
 
     /**
@@ -468,67 +262,6 @@ extension VEditorView {
                 guard let index = stackView.indexForSubview(cell) else { return }
                 let currentAttributedText = cell.textView.textStorage.attributedString()
                 self.editorContents[index] = currentAttributedText
-        }
-    }
-    
-    /**
-     merge two text content
-     
-     - important: when you remove media content between text views than it should be run
-     
-     - parameters:
-     - target: remove target indexPath
-     - to: attach text view indexPath
-     - animated: remove view animation
-     */
-    open func mergeTextContents(from deleteTargetIndex: Int,
-                                to mergeTargetIndex: Int) -> Bool {
-        guard deleteTargetIndex < self.editorContents.count,
-            mergeTargetIndex < self.editorContents.count,
-            deleteTargetIndex >= 0,
-            mergeTargetIndex >= 0 else { return false }
-        
-        guard let targetCell = stackView.subview(at: deleteTargetIndex) as? VEditorTextCell,
-            let sourceCell = stackView.subview(at: mergeTargetIndex) as? VEditorTextCell
-            else { return false }
-        let targetAttributedText = targetCell.textView.textStorage.attributedString()
-        let sourceAttributedText = sourceCell.textView.textStorage.attributedString()
-        
-        // NOTE: make merged attributedText
-        var mutableAttrText = NSMutableAttributedString(attributedString: sourceAttributedText)
-        var newlineAttribute = self.editorRule.defaultAttribute()
-        newlineAttribute[VEditorAttributeKey] = [self.editorRule.defaultStyleXMLTag]
-        mutableAttrText.append(NSAttributedString.init(string: "\n",
-                                                       attributes: newlineAttribute))
-        mutableAttrText.append(targetAttributedText)
-        sourceCell.textView.textStorage.setAttributedString(mutableAttrText)
-        sourceCell.textView.setNeedsLayout()
-        
-        return true
-    }
-    
-    /**
-     delete target content indexPath
-     
-     - parameters:
-     - indexPath: delete target indexPath
-     */
-    open func deleteTargetContent(_ index: Int?, animated: Bool) {
-        guard let index = index,
-            index < self.editorContents.count else { return }
-        var deleteIndexs: [Int] = [index]
-        let beforeIndex = index - 1
-        let afterIndex = index + 1
-        
-        if self.mergeTextContents(from: afterIndex, to: beforeIndex) {
-            self.editorContents.remove(at: index)
-            self.stackView.removeSubview(at: index)
-            // 继续 remove 下一个
-            self.editorContents.remove(at: index)
-            self.stackView.removeSubview(at: index)
-        } else {
-            self.editorContents.remove(at: index)
-            self.stackView.removeSubview(at: index)
         }
     }
     
@@ -601,10 +334,9 @@ extension VEditorView {
         
         activeTextView?.rx.currentSelectionXMLTags
             .subscribe(onNext: { [weak self] activeXMLs in
-                self?.enableAllOfTypingControls()
-                self?.currentAttributeFetch(.selection,
-                                            activeXMLs: activeXMLs,
-                                            isBlockStyle: false)
+                self?.typingControls.forEach({ control in
+                    control.isSelected = activeXMLs.contains(control.xmlTag)
+                })
             }).disposed(by: activeTextDisposeBag)
         
         activeTextView?.rx.textEmptied
@@ -624,106 +356,47 @@ extension VEditorView {
         guard delegate?.veditorView(self, canUseTypingControl: sender) == true else { return }
         guard isFirstResponder else { return }
 
-        let isActive: Bool = sender.isSelected
-        let currentXMLTag: String = sender.xmlTag
-        
-        let activeXMLs: [String] =
-            typingControls
-                .filter({ $0 != sender })
-                .filter({ $0.isSelected })
-                .map({ $0.xmlTag })
-        
-        self.currentAttributeFetch(.controlTap(isActive, currentXMLTag),
-                                   activeXMLs: activeXMLs,
-                                   isBlockStyle: sender.isBlockStyle)
+        let isAddXML = !sender.isSelected
+        updateSelectionStyle(isAdd: isAddXML, xmlTag: sender.xmlTag)
+        sender.isSelected.toggle()
     }
-    
-    private func currentAttributeFetch(_ scope: VEditorAttributeControlScope,
-                                       activeXMLs: [String],
-                                       isBlockStyle: Bool) {
-        // 更新 control 状态
-        var activeXMLs: [String] = activeXMLs
-        var inactiveXMLs: [String] = []
-        var disableXMLs: [String] = []
 
-        switch scope {
-        case .controlTap(let isActive, let currentXMLTag):
-            if isActive {
-                inactiveXMLs.append(currentXMLTag)
-                inactiveXMLs.append(contentsOf: editorRule.enableTypingXMLs(currentXMLTag) ?? [])
-                activeXMLs.append(contentsOf: editorRule.activeTypingXMLs(currentXMLTag) ?? [])
+    private func updateSelectionStyle(isAdd: Bool, xmlTag: String) {
+        guard let activeTextView = activeTextView else { return }
+
+        var range2Attribute = [NSRange: VEditorStyleAttribute]()
+
+        activeTextView.textStorage.enumerateAttributes(in: activeTextView.selectedRange, options: [], using: { (attributes, range, _) in
+            var tags = (attributes[VEditorAttributeKey] as? [String]) ?? []
+            if isAdd {
+                if !tags.contains(xmlTag) {
+                    tags.append(xmlTag)
+                }
             } else {
-                activeXMLs.append(currentXMLTag)
-                disableXMLs.append(contentsOf: editorRule.disableTypingXMLs(currentXMLTag) ?? [])
-                inactiveXMLs.append(contentsOf: editorRule.inactiveTypingXMLs(currentXMLTag) ?? [])
+                if tags.contains(xmlTag) {
+                    tags = tags.filter { $0 != xmlTag }
+                }
             }
-        case .selection:
-            for activeXML in activeXMLs {
-                disableXMLs.append(contentsOf: editorRule.disableTypingXMLs(activeXML) ?? [])
-                inactiveXMLs.append(contentsOf: editorRule.inactiveTypingXMLs(activeXML) ?? [])
-            }
-        }
-        
-        // reduce duplicated xml-keys
-        activeXMLs = activeXMLs.reduceDuplicateXML()
-        inactiveXMLs = inactiveXMLs.reduceDuplicateXML()
-        disableXMLs = disableXMLs.reduceDuplicateXML()
-        
-        activeXMLs = activeXMLs
-            .filter({ !inactiveXMLs.contains($0) })
-            .filter({ !disableXMLs.contains($0) })
-        
-        inactiveXMLs = inactiveXMLs
-            .filter({ !disableXMLs.contains($0) })
-        
-        for control in typingControls {
-            if activeXMLs.contains(control.xmlTag) {
-                control.isSelected = true
-                control.isEnabled = true
-            } else if inactiveXMLs.contains(control.xmlTag) {
-                control.isSelected = false
-                control.isEnabled = true
-            } else if disableXMLs.contains(control.xmlTag) {
-                control.isSelected = false
-                control.isEnabled = false
-            }
-        }
 
-        // 更新属性
-
-        if case .controlTap = scope {
-            var currentActiveXMLs: [String] = typingControls
-                .filter({ $0.isSelected })
-                .map({ $0.xmlTag })
-            
-            if currentActiveXMLs.isEmpty {
-                currentActiveXMLs.append(editorRule.defaultStyleXMLTag)
+            if tags.isEmpty {
+                tags.append(editorRule.defaultStyleXMLTag)
             }
-            
-            let initialStyle = VEditorStyle([.extraAttributes([VEditorAttributeKey: currentActiveXMLs])])
-            
-            let currentAttribute: VEditorStyleAttribute = currentActiveXMLs
+
+            let initialStyle = VEditorStyle([.extraAttributes([VEditorAttributeKey: tags])])
+            let currentAttribute: VEditorStyleAttribute = tags
                 .compactMap({ self.editorRule.paragraphStyle($0, attributes: [:]) })
                 .reduce(initialStyle, { result, style -> VEditorStyle in
                     return result.byAdding(stringStyle: style)
                 }).attributes
 
-            self.activeTextView?.updateCurrentTypingAttribute(currentAttribute)
-            self.delegate?.veditorViewDidStyleChanged(self)
+            range2Attribute[range] = currentAttribute
+        })
+
+        for (range, attribute) in range2Attribute {
+            activeTextView.updateAttribute(attribute, atRange: range)
         }
-    }
-    
-    private func disableAllOfTypingControls() {
-        self.typingControls.forEach({ view in
-            view.isEnabled = false
-        })
-    }
-    
-    private func enableAllOfTypingControls() {
-        self.typingControls.forEach({ view in
-            view.isEnabled = true
-            view.isSelected = false
-        })
+
+        delegate?.veditorViewDidStyleChanged(self)
     }
 
     private func deleteUnnecessaryEditableTextIfNeeds(animated: Bool) {
@@ -750,35 +423,6 @@ extension VEditorView {
                     self.editorStatusRelay.accept(.error(error))
                 }
             }).disposed(by: disposeBag)
-    }
-    
-    private func getContentFetchIndex(_ scope: MediaAppendScope) -> ContentFetchIndexScope {
-        switch scope {
-        case .automatic:
-            if let activeTextView = self.activeTextView {
-                if activeTextView.selectedRange.location == 0,
-                    let cell = activeTextCell,
-                    let index = stackView.indexForSubview(cell) {
-                    return .index(index)
-                } else {
-                    return .splitIndex(activeTextView.selectedRange.location)
-                }
-            } else {
-                let lastIndex: Int = max(0, self.editorContents.count)
-                return .index(lastIndex)
-            }
-        case .first:
-            return .index(0)
-        case .last:
-            let lastIndex: Int = max(0, self.editorContents.count)
-            return .index(lastIndex)
-        case .insert(let index):
-            return .index(index)
-        }
-    }
-    
-    private func isContentFetchAvailable(_ contents: [VEditorContent]) -> Bool {
-        return !contents.contains(where: { $0 is NSAttributedString })
     }
 
     private func setupStackView() {
@@ -832,18 +476,11 @@ extension VEditorView {
             control = typingControls.first(where: { $0.xmlTag == "cite" })
         }
 
-        control.map { (control) -> Void in
+        if let control = control {
             didTapTypingControl(control)
         }
         activeTextView?.resignFirstResponder()
         activeTextView?.selectedTextRange = nil
-    }
-}
-
-extension Array where Element == String {
-    
-    internal func reduceDuplicateXML() -> [String] {
-        return Array<String>(Set(self))
     }
 }
 
