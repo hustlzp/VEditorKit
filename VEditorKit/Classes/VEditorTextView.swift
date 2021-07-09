@@ -124,18 +124,18 @@ open class VEditorTextView: KMPlaceholderTextView {
 
     // MARK: Menu
 
-    override open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-//        print(action.description)
-        if ["_addShortcut:", "_transliterateChinese:"].contains(action.description) {
-            return false
-        } else if ["bold", "italic", "highlight"].contains(action.description) {
-            return true
-        } else if action.description.contains("menuitemkit") {
-            return true
-        } else {
-            return super.canPerformAction(action, withSender: sender)
-        }
-    }
+//    override open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+////        print(action.description)
+//        if ["_addShortcut:", "_transliterateChinese:"].contains(action.description) {
+//            return false
+//        } else if ["bold", "italic", "highlight"].contains(action.description) {
+//            return true
+//        } else if action.description.contains("menuitemkit") {
+//            return true
+//        } else {
+//            return super.canPerformAction(action, withSender: sender)
+//        }
+//    }
     
     @discardableResult override open func becomeFirstResponder() -> Bool {
         let menuController = UIMenuController.shared
@@ -162,6 +162,16 @@ open class VEditorTextView: KMPlaceholderTextView {
         }
 
         menuController.menuItems = [boldItem, italicItem, highlightItem]
+        UIMenuController.installTo(responder: self) { action, `default` in
+//            print(action.description)
+            if UIMenuItem.isMenuItemKitSelector(action) {
+                return true
+            } else if ["_addShortcut:", "_transliterateChinese:"].contains(action.description) {
+                return false
+            } else {
+                return super.canPerformAction(action, withSender: self)
+            }
+        }
 
         let didBecomeFirstResponder = super.becomeFirstResponder()
         if didBecomeFirstResponder {
