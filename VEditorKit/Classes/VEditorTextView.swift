@@ -61,34 +61,6 @@ open class VEditorTextView: KMPlaceholderTextView {
         public static let VerticalTextInset: CGFloat = 8
     }
 
-    private lazy var boldItem: UIMenuItem = {
-        UIMenuItem(
-            title: NSLocalizedString("加粗", comment: "UIMenuItem"),
-            image: UIImage(named: "boldMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
-        ) { [weak self] _ in
-            self?.bold()
-        }
-    }()
-
-    private lazy var italicItem: UIMenuItem = {
-        UIMenuItem(
-            title: NSLocalizedString("斜体", comment: "UIMenuItem"),
-            image: UIImage(named: "italicMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
-        ) { [weak self] _ in
-            self?.italic()
-        }
-//        UIMenuItem(title: NSLocalizedString("斜体", comment: "UIMenuItem"), action: #selector(italic))
-    }()
-
-    private lazy var highlightItem: UIMenuItem = {
-        UIMenuItem(
-            title: NSLocalizedString("高亮", comment: "UIMenuItem"),
-            image: UIImage(named: "highlightMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
-        ) { [weak self] _ in
-            self?.highlight()
-        }
-    }()
-
     public required init(
         _ rule: VEditorRule,
         isEditable: Bool,
@@ -167,6 +139,28 @@ open class VEditorTextView: KMPlaceholderTextView {
     
     @discardableResult override open func becomeFirstResponder() -> Bool {
         let menuController = UIMenuController.shared
+
+        let boldItem = UIMenuItem(
+            title: NSLocalizedString("加粗", comment: "UIMenuItem"),
+            image: UIImage(named: "boldMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+        ) { [weak self] _ in
+            self?.bold()
+        }
+
+        let italicItem = UIMenuItem(
+            title: NSLocalizedString("斜体", comment: "UIMenuItem"),
+            image: UIImage(named: "italicMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+        ) { [weak self] _ in
+            self?.italic()
+        }
+
+        let highlightItem = UIMenuItem(
+            title: NSLocalizedString("高亮", comment: "UIMenuItem"),
+            image: UIImage(named: "highlightMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+        ) { [weak self] _ in
+            self?.highlight()
+        }
+
         menuController.menuItems = [boldItem, italicItem, highlightItem]
 
         let didBecomeFirstResponder = super.becomeFirstResponder()
