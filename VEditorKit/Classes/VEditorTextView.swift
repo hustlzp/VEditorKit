@@ -10,6 +10,7 @@ import RxCocoa
 import RxSwift
 import SnapKit
 import KMPlaceholderTextView
+import MenuItemKit
 
 enum VEditorTextViewTypingAction {
     case bold
@@ -137,10 +138,26 @@ open class VEditorTextView: KMPlaceholderTextView {
     @discardableResult override open func becomeFirstResponder() -> Bool {
         let menuController = UIMenuController.shared
         
-        let boldItem = UIMenuItem(title: NSLocalizedString("加粗", comment: "UIMenuItem") , action: #selector(bold))
-        let italicItem = UIMenuItem(title: NSLocalizedString("斜体", comment: "UIMenuItem"), action: #selector(italic))
-        let highlightItem = UIMenuItem(title: NSLocalizedString("高亮", comment: "UIMenuItem"), action: #selector(highlight))
-        
+        let boldItem = UIMenuItem(
+            title: NSLocalizedString("加粗", comment: "UIMenuItem"),
+            image: UIImage(named: "boldMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+        ) { [weak self] _ in
+            self?.bold()
+        }
+
+        let italicItem = UIMenuItem(
+            title: NSLocalizedString("斜体", comment: "UIMenuItem"),
+            image: UIImage(named: "italicMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+        ) { [weak self] _ in
+            self?.italic()
+        }
+
+        let highlightItem = UIMenuItem(
+            title: NSLocalizedString("高亮", comment: "UIMenuItem"),
+            image: UIImage(named: "highlightMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+        ) { [weak self] _ in
+            self?.highlight()
+        }
         menuController.menuItems = [boldItem, italicItem, highlightItem]
 
         let didBecomeFirstResponder = super.becomeFirstResponder()

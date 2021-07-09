@@ -15,10 +15,12 @@ Pod::Spec.new do |s|
   s.xcconfig = { 'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) AS_USE_VIDEO=1' }
   
   s.source_files = 'VEditorKit/**/*'
+  s.resources = "Resources.xcassets"
   s.dependency 'BonMot'
   s.dependency 'RxSwift'
   s.dependency 'RxCocoa'
   s.dependency 'SnapKit'
   s.dependency 'SDWebImage'
   s.dependency 'KMPlaceholderTextView'
+  s.dependency 'MenuItemKit'
 end
