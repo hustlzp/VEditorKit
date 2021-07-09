@@ -10,10 +10,8 @@ import RxSwift
 import RxCocoa
 
 public protocol VEditorViewDelegate: AnyObject {
-    func getRegisterTypingControls() -> [VEditorTypingControlView]?
-    func dismissKeyboardButton() -> UIControl?
-    func veditorView(_ veditorView: VEditorView,
-                     canUseTypingControl typingControl: VEditorTypingControlView) -> Bool
+    func veditorViewGetRegisterTypingControls(_ veditorView: VEditorView) -> [VEditorTypingControlView]?
+    func veditorView(_ veditorView: VEditorView, canUseTypingControl typingControl: VEditorTypingControlView) -> Bool
     func veditorViewDidStyleChanged(_ veditorView: VEditorView)
     func veditorViewDidSetup(_ veditorView: VEditorView)
     func veditorViewDidBecomeFirstResponder(_ veditorView: VEditorView)
@@ -22,7 +20,6 @@ public protocol VEditorViewDelegate: AnyObject {
 }
 
 open class VEditorView: UIView {
-
     public enum Status {
         case loading
         case some
@@ -40,47 +37,17 @@ open class VEditorView: UIView {
     }()
     
     open lazy var textCell: VEditorTextCell = {
-        let placeholderText = placeholder?.styled(with: editorRule.placeholderStyle)
-        let textCell = VEditorTextCell(
-            isEditable: isEditable,
-            placeholderText: placeholderText,
-            attributedText: NSAttributedString(),
-            rule: editorRule
-        )
-        textCell.delegate = self
-        let textViewContentInset = textCell.textViewContentInset
-        textCell.setContentInsets(
-            UIEdgeInsets(
-                top: 0,
-                left: horizonalSpacing - textViewContentInset.left,
-                bottom: 0,
-                right: horizonalSpacing - textViewContentInset.right
-            )
-        )
-        textCell.rx.becomeActive
-            .subscribe(onNext: { [weak self, weak textCell] _ in
-                guard let cell = textCell, let self = self else { return }
-                self.delegate?.veditorViewDidBecomeFirstResponder(self)
-            })
-            .disposed(by: textCell.disposeBag)
-        textCell.resignFirstResponderRelay
-            .subscribe(onNext: { [weak self] _ in
-                guard let self = self else { return }
-                self.delegate?.veditorViewDidResignFirstResponder(self)
-            })
-            .disposed(by: textCell.disposeBag)
-        return textCell
+        return createTextCell()
     }()
     
     public let parser: VEditorParser
     public let editorRule: VEditorRule
     open var editorContents: [VEditorContent] = []
     public let editorStatusRelay = PublishRelay<Status>()
-    public let disposeBag = DisposeBag()
+    private let disposeBag = DisposeBag()
     open weak var delegate: VEditorViewDelegate?
     
     private var typingControls: [VEditorTypingControlView] = []
-    private var activeTextDisposeBag = DisposeBag()
     private let synchronizeContentLock = NSLock()
     
     public var canUndo: Bool {
@@ -112,6 +79,7 @@ open class VEditorView: UIView {
         self.horizonalSpacing = horizonalSpacing
         super.init(frame: .zero)
         setupUserInterface()
+        setupRxBindings()
     }
     
     public required init?(coder: NSCoder) {
@@ -121,15 +89,13 @@ open class VEditorView: UIView {
     // MARK: - Private
 
     private func setupUserInterface() {
-        self.backgroundColor = .white
+        backgroundColor = .white
         addSubview(textCell)
-        self.rxInitParser()
-        
-        if let typingControls = self.delegate?.getRegisterTypingControls() {
-            self.registerTypingContols(typingControls)
+        rxInitParser()
+
+        if let typingControls = delegate?.veditorViewGetRegisterTypingControls(self) {
+            registerTypingContols(typingControls)
         }
-        
-        self.observeKeyboardEvent(self.delegate?.dismissKeyboardButton())
 
         textCell.snp.makeConstraints { make in
             make.edges.equalToSuperview()
@@ -153,11 +119,11 @@ extension VEditorView {
      - controls: Array of VEditorTypingControlView
      */
     @discardableResult open func registerTypingContols(_ controls: [VEditorTypingControlView]) -> Self {
-        guard self.typingControls.isEmpty else {
+        guard typingControls.isEmpty else {
             fatalError("VEditorKit Error: Already registed typing controls")
         }
-        self.typingControls = controls
-        for control in self.typingControls {
+        typingControls = controls
+        for control in typingControls {
             control.addTarget(self, action: #selector(didTapTypingControl(_:)), for: .touchUpInside)
         }
         return self
@@ -213,26 +179,6 @@ extension VEditorView {
         self.synchronizeContentLock.lock()
         self.editorContents = [textCell.textView.textStorage.attributedString()]
     }
-    
-    /**
-     Observe keyboard event and observe dismiss button touchUpInside event.
-     
-     - parameters:
-     - control: Dismiss keyboard button
-     */
-    @discardableResult open func observeKeyboardEvent(_ control: UIControl?) -> Self {
-        control?.addTarget(self,
-                           action: #selector(keyboardDismissIfNeeds),
-                           for: .touchUpInside)
-        return self
-    }
-    
-    /**
-     Dismiss Keyboard from ActiveTextView
-     */
-    @objc open func keyboardDismissIfNeeds() {
-        _ = textCell.resignFirstResponder()
-    }
 
     /**
      Is empty content
@@ -260,20 +206,18 @@ extension VEditorView {
 
 extension VEditorView {
     
-    internal func observeActiveTextView() {
-        self.activeTextDisposeBag = DisposeBag()
-        
+    internal func setupRxBindings() {
         textCell.textView.rx.currentSelectionXMLTags
             .subscribe(onNext: { [weak self] activeXMLs in
                 self?.typingControls.forEach({ control in
                     control.isSelected = activeXMLs.contains(control.xmlTag)
                 })
-            }).disposed(by: activeTextDisposeBag)
+            }).disposed(by: disposeBag)
 
         textCell.textView.rx.typingAction
             .subscribe(onNext: { [weak self] (action) in
                 self?.applyTypingAction(action)
-            }).disposed(by: activeTextDisposeBag)
+            }).disposed(by: disposeBag)
     }
     
     @objc private func didTapTypingControl(_ sender: VEditorTypingControlView) {
@@ -356,6 +300,39 @@ extension VEditorView {
         if let control = control {
             didTapTypingControl(control)
         }
+    }
+
+    private func createTextCell() -> VEditorTextCell {
+        let placeholderText = placeholder?.styled(with: editorRule.placeholderStyle)
+        let textCell = VEditorTextCell(
+            isEditable: isEditable,
+            placeholderText: placeholderText,
+            attributedText: NSAttributedString(),
+            rule: editorRule
+        )
+        textCell.delegate = self
+        let textViewContentInset = textCell.textViewContentInset
+        textCell.setContentInsets(
+            UIEdgeInsets(
+                top: 0,
+                left: horizonalSpacing - textViewContentInset.left,
+                bottom: 0,
+                right: horizonalSpacing - textViewContentInset.right
+            )
+        )
+        textCell.rx.becomeActive
+            .subscribe(onNext: { [weak self] _ in
+                guard let self = self else { return }
+                self.delegate?.veditorViewDidBecomeFirstResponder(self)
+            })
+            .disposed(by: textCell.disposeBag)
+        textCell.resignFirstResponderRelay
+            .subscribe(onNext: { [weak self] _ in
+                guard let self = self else { return }
+                self.delegate?.veditorViewDidResignFirstResponder(self)
+            })
+            .disposed(by: textCell.disposeBag)
+        return textCell
     }
 }
 

@@ -125,9 +125,10 @@ open class VEditorTextView: KMPlaceholderTextView {
     // MARK: Menu
 
     override open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        print(action.description)
-        if ["_addShortcut:", "_transliterateChinese:"].firstIndex(of: action.description) != nil {
+        if ["_addShortcut:", "_transliterateChinese:"].contains(action.description) {
             return false
+        } else if ["bold", "italic", "highlight"].contains(action.description) {
+            return true
         } else {
             return super.canPerformAction(action, withSender: sender)
         }
