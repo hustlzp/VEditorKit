@@ -12,12 +12,6 @@ import SnapKit
 import KMPlaceholderTextView
 import MenuItemKit
 
-enum VEditorTextViewTypingAction {
-    case bold
-    case italic
-    case highlight
-}
-
 public protocol VEditorTextViewDelegate: AnyObject {
     func textViewDidChange(_ textView: VEditorTextView)
 }
@@ -32,7 +26,7 @@ extension Reactive where Base: VEditorTextView {
         return base.becomeActiveRelay.asObservable()
     }
 
-    internal var typingAction: Observable<VEditorTextViewTypingAction> {
+    internal var typingAction: Observable<VEditorTextView.TypingAction> {
         return base.typingActionRelay.asObservable()
     }
     
@@ -42,16 +36,23 @@ extension Reactive where Base: VEditorTextView {
 }
 
 open class VEditorTextView: KMPlaceholderTextView {
+    enum TypingAction {
+        case bold
+        case italic
+        case highlight
+    }
+
     public weak var textViewDelegate: VEditorTextViewDelegate?
     open var isEdit: Bool = true
     public let becomeActiveRelay = PublishRelay<Void>()
     public let resignFirstResponderRelay = PublishRelay<Void>()
-    
+
     internal let rule: VEditorRule
     internal let currentSelectionXMLTagsRelay = PublishRelay<[String]>()
-    internal let caretRectRelay = PublishRelay<CGRect>()
     internal let textEmptiedRelay = PublishRelay<Void>()
-    internal let typingActionRelay = PublishRelay<VEditorTextViewTypingAction>()
+    internal let typingActionRelay = PublishRelay<VEditorTextView.TypingAction>()
+
+    public let disposeBag = DisposeBag()
 
     private var currentReplacementText: String?
     private var currentShouldChangeTextInRange: NSRange?
@@ -61,8 +62,16 @@ open class VEditorTextView: KMPlaceholderTextView {
         public static let VerticalTextInset: CGFloat = 8
     }
 
+    public var canUndo: Bool {
+        return undoManager?.canUndo ?? false
+    }
+
+    public var canRedo: Bool {
+        return undoManager?.canRedo ?? false
+    }
+
     public required init(
-        _ rule: VEditorRule,
+        rule: VEditorRule,
         isEditable: Bool,
         placeholderText: NSAttributedString?,
         attributedText: NSAttributedString
@@ -104,9 +113,7 @@ open class VEditorTextView: KMPlaceholderTextView {
 
     override open func caretRect(for position: UITextPosition) -> CGRect {
         var originalRect = super.caretRect(for: position)
-
         originalRect.size.height = rule.defaultLineHeight
-
         return originalRect
     }
 
@@ -122,21 +129,24 @@ open class VEditorTextView: KMPlaceholderTextView {
             + 2 * Constant.VerticalTextInset
     }
 
+    public func undo() {
+        undoManager?.undo()
+    }
+
+    public func redo() {
+        undoManager?.redo()
+    }
+
+    open func setContentInsets(_ insets: UIEdgeInsets) {
+        self.textContainer.lineFragmentPadding = insets.left
+        self.textContainerInset = UIEdgeInsets(top: insets.top,
+                                               left: 0,
+                                               bottom: insets.bottom,
+                                               right: 0)
+    }
+
     // MARK: Menu
 
-//    override open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-////        print(action.description)
-//        if ["_addShortcut:", "_transliterateChinese:"].contains(action.description) {
-//            return false
-//        } else if ["bold", "italic", "highlight"].contains(action.description) {
-//            return true
-//        } else if action.description.contains("menuitemkit") {
-//            return true
-//        } else {
-//            return super.canPerformAction(action, withSender: sender)
-//        }
-//    }
-    
     @discardableResult override open func becomeFirstResponder() -> Bool {
         let menuController = UIMenuController.shared
 

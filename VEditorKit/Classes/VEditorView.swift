@@ -33,13 +33,9 @@ open class VEditorView: UIView {
     }
 
     open lazy var textView: VEditorTextView = {
-        return textCell.textView
+        return createTextView()
     }()
-    
-    open lazy var textCell: VEditorTextCell = {
-        return createTextCell()
-    }()
-    
+
     public let parser: VEditorParser
     public let editorRule: VEditorRule
     open var editorContents: [VEditorContent] = []
@@ -51,11 +47,11 @@ open class VEditorView: UIView {
     private let synchronizeContentLock = NSLock()
     
     public var canUndo: Bool {
-        return textCell.textView.undoManager?.canUndo ?? false
+        return textView.undoManager?.canUndo ?? false
     }
     
     public var canRedo: Bool {
-        return textCell.textView.undoManager?.canRedo ?? false
+        return textView.undoManager?.canRedo ?? false
     }
 
     private let placeholder: String?
@@ -90,14 +86,14 @@ open class VEditorView: UIView {
 
     private func setupUserInterface() {
         backgroundColor = .white
-        addSubview(textCell)
+        addSubview(textView)
         rxInitParser()
 
         if let typingControls = delegate?.veditorViewGetRegisterTypingControls(self) {
             registerTypingContols(typingControls)
         }
 
-        textCell.snp.makeConstraints { make in
+        textView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
         }
     }
@@ -105,11 +101,11 @@ open class VEditorView: UIView {
 
 extension VEditorView {
     open func undo() {
-        textCell.textView.undoManager?.undo()
+        textView.undoManager?.undo()
     }
     
     open func redo() {
-        textCell.textView.undoManager?.redo()
+        textView.undoManager?.redo()
     }
     
     /**
@@ -177,18 +173,18 @@ extension VEditorView {
     private func synchronizeFetchContents() {
         defer { self.synchronizeContentLock.unlock() }
         self.synchronizeContentLock.lock()
-        self.editorContents = [textCell.textView.textStorage.attributedString()]
+        self.editorContents = [textView.textStorage.attributedString()]
     }
 
     /**
      Is empty content
      */
     open var isEmpty: Bool {
-        return (textCell.textView.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return (textView.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     
     open override var isFirstResponder: Bool {
-        return textCell.isFirstResponder
+        return textView.isFirstResponder
     }
 
     open func addActiveXML(_ activeXML: String, range: NSRange) {
@@ -200,21 +196,21 @@ extension VEditorView {
                 return result.byAdding(stringStyle: style)
             }).attributes
 
-        self.textCell.textView.addTypingAttribute(attribute, range: range)
+        self.textView.addTypingAttribute(attribute, range: range)
     }
 }
 
 extension VEditorView {
     
     internal func setupRxBindings() {
-        textCell.textView.rx.currentSelectionXMLTags
+        textView.rx.currentSelectionXMLTags
             .subscribe(onNext: { [weak self] activeXMLs in
                 self?.typingControls.forEach({ control in
                     control.isSelected = activeXMLs.contains(control.xmlTag)
                 })
             }).disposed(by: disposeBag)
 
-        textCell.textView.rx.typingAction
+        textView.rx.typingAction
             .subscribe(onNext: { [weak self] (action) in
                 self?.applyTypingAction(action)
             }).disposed(by: disposeBag)
@@ -222,7 +218,7 @@ extension VEditorView {
     
     @objc private func didTapTypingControl(_ sender: VEditorTypingControlView) {
         guard !sender.isExternalHandler else { return }
-        guard textCell.isFirstResponder else { return }
+        guard textView.isFirstResponder else { return }
         guard delegate?.veditorView(self, canUseTypingControl: sender) == true else { return }
         guard isFirstResponder else { return }
 
@@ -232,7 +228,7 @@ extension VEditorView {
     }
 
     private func updateSelectionStyle(isAdd: Bool, xmlTag: String) {
-        let textView = textCell.textView
+        let textView = textView
         var range2Attribute = [NSRange: VEditorStyleAttribute]()
 
         textView.textStorage.enumerateAttributes(in: textView.selectedRange, options: [], using: { (attributes, range, _) in
@@ -277,7 +273,7 @@ extension VEditorView {
                     self.editorStatusRelay.accept(.some)
                     self.editorContents = contents
                     if let attributedText = contents.first as? NSAttributedString {
-                        self.textCell.textView.updateAttributedText(attributedText)
+                        self.textView.updateAttributedText(attributedText)
                     }
                     self.delegate?.veditorViewDidSetup(self)
                 case .error(let error):
@@ -286,7 +282,7 @@ extension VEditorView {
             }).disposed(by: disposeBag)
     }
 
-    private func applyTypingAction(_ action: VEditorTextViewTypingAction) {
+    private func applyTypingAction(_ action: VEditorTextView.TypingAction) {
         var control: VEditorTypingControlView?
         switch action {
         case .bold:
@@ -302,41 +298,40 @@ extension VEditorView {
         }
     }
 
-    private func createTextCell() -> VEditorTextCell {
+    private func createTextView() -> VEditorTextView {
         let placeholderText = placeholder?.styled(with: editorRule.placeholderStyle)
-        let textCell = VEditorTextCell(
+        let textView = VEditorTextView(
+            rule: editorRule,
             isEditable: isEditable,
             placeholderText: placeholderText,
-            attributedText: NSAttributedString(),
-            rule: editorRule
+            attributedText: NSAttributedString()
         )
-        textCell.delegate = self
-        let textViewContentInset = textCell.textViewContentInset
-        textCell.setContentInsets(
+        textView.textViewDelegate = self
+        textView.setContentInsets(
             UIEdgeInsets(
                 top: 0,
-                left: horizonalSpacing - textViewContentInset.left,
+                left: horizonalSpacing,
                 bottom: 0,
-                right: horizonalSpacing - textViewContentInset.right
+                right: horizonalSpacing
             )
         )
-        textCell.rx.becomeActive
+        textView.rx.becomeActive
             .subscribe(onNext: { [weak self] _ in
                 guard let self = self else { return }
                 self.delegate?.veditorViewDidBecomeFirstResponder(self)
             })
-            .disposed(by: textCell.disposeBag)
-        textCell.resignFirstResponderRelay
+            .disposed(by: textView.disposeBag)
+        textView.resignFirstResponderRelay
             .subscribe(onNext: { [weak self] _ in
                 guard let self = self else { return }
                 self.delegate?.veditorViewDidResignFirstResponder(self)
             })
-            .disposed(by: textCell.disposeBag)
-        return textCell
+            .disposed(by: textView.disposeBag)
+        return textView
     }
 }
 
-extension VEditorView: VEditorTextCellDelegate {
+extension VEditorView: VEditorTextViewDelegate {
     public func textViewDidChange(_ textView: VEditorTextView) {
         delegate?.veditorView(self, textViewDidChange: textView)
     }
