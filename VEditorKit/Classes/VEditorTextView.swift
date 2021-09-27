@@ -224,26 +224,30 @@ extension VEditorTextView: UITextViewDelegate {
         if text.isEmpty {
             self.textEmptiedRelay.accept(())
         }
-        // 记录变化的 range 和 text
         currentReplacementText = text
         currentShouldChangeTextInRange = range
         return true
     }
 
     public func textViewDidChange(_ textView: UITextView) {
-        // 如果 range 的开头有 xmlTags，
-        // 替换的 text 也需要附加 xmlTags 的属性
         if let text = currentReplacementText,
             text.count > 0,
             let range = currentShouldChangeTextInRange {
             let xmlTags = getXMLTagsAtLocation(range.location)
             if xmlTags.count > 0 {
-                let rangeForAddingAttribute = NSRange(location: range.location, length: text.count)
-                self.textStorage.addAttribute(VEditorAttributeKey, value: xmlTags, range: rangeForAddingAttribute)
+                let rangeForAddingAttribute = NSRange(
+                    location: range.location,
+                    length: text.count
+                )
+                textStorage.addAttribute(
+                    VEditorAttributeKey,
+                    value: xmlTags,
+                    range: rangeForAddingAttribute
+                )
             }
         }
-        currentShouldChangeTextInRange = nil
         currentReplacementText = nil
+        currentShouldChangeTextInRange = nil
         textViewDelegate?.textViewDidChange(self)
     }
 

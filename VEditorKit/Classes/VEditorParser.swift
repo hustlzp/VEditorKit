@@ -11,6 +11,8 @@ import BonMot
 import RxSwift
 import RxCocoa
 
+typealias StringStyle = BonMot.StringStyle
+
 public protocol VEditorContent {
 }
 
@@ -77,7 +79,7 @@ public final class VEditorParser: NSObject, XMLStyler {
     
     public func style(forElement name: String,
                       attributes: [String : String],
-                      currentStyle: StringStyle) -> StringStyle? {
+                      currentStyle: BonMot.StringStyle) -> BonMot.StringStyle? {
         for rule in styleRules {
             switch rule {
             case let .style(string, style) where string == name:

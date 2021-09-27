@@ -16,7 +16,7 @@ Pod::Spec.new do |s|
   
   s.source_files = 'VEditorKit/**/*'
   s.resources = "Resources.xcassets"
-  s.dependency 'BonMot'
+  s.dependency 'BonMot', '~> 6.0.0'
   s.dependency 'RxSwift'
   s.dependency 'RxCocoa'
   s.dependency 'SnapKit'
