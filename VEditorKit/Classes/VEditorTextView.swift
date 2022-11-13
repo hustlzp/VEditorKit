@@ -139,56 +139,62 @@ open class VEditorTextView: KMPlaceholderTextView {
 
     open func setContentInsets(_ insets: UIEdgeInsets) {
         self.textContainer.lineFragmentPadding = insets.left
-        self.textContainerInset = UIEdgeInsets(top: insets.top,
-                                               left: 0,
-                                               bottom: insets.bottom,
-                                               right: 0)
+        self.textContainerInset = UIEdgeInsets(
+            top: insets.top,
+            left: 0,
+            bottom: insets.bottom,
+            right: 0
+        )
     }
 
     // MARK: Menu
 
     @discardableResult override open func becomeFirstResponder() -> Bool {
-        let menuController = UIMenuController.shared
+        if #available(iOS 16.0, *) {
+            return super.becomeFirstResponder()
+        } else {
+            // MenuItemKit 仅在 iOS 16.0 以下
+            let menuController = UIMenuController.shared
 
-        let boldItem = UIMenuItem(
-            title: NSLocalizedString("加粗", comment: "UIMenuItem"),
-            image: UIImage(named: "boldMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
-        ) { [weak self] _ in
-            self?.bold()
-        }
-
-        let italicItem = UIMenuItem(
-            title: NSLocalizedString("斜体", comment: "UIMenuItem"),
-            image: UIImage(named: "italicMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
-        ) { [weak self] _ in
-            self?.italic()
-        }
-
-        let highlightItem = UIMenuItem(
-            title: NSLocalizedString("高亮", comment: "UIMenuItem"),
-            image: UIImage(named: "highlightMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
-        ) { [weak self] _ in
-            self?.highlight()
-        }
-
-        menuController.menuItems = [boldItem, italicItem, highlightItem]
-        UIMenuController.installTo(responder: self) { action, `default` in
-//            print(action.description)
-            if UIMenuItem.isMenuItemKitSelector(action) {
-                return true
-            } else if ["_addShortcut:", "_transliterateChinese:"].contains(action.description) {
-                return false
-            } else {
-                return super.canPerformAction(action, withSender: self)
+            let boldItem = UIMenuItem(
+                title: NSLocalizedString("加粗", comment: "UIMenuItem"),
+                image: UIImage(named: "boldMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+            ) { [weak self] _ in
+                self?.bold()
             }
-        }
 
-        let didBecomeFirstResponder = super.becomeFirstResponder()
-        if didBecomeFirstResponder {
-            self.becomeActiveRelay.accept(())
-        }
+            let italicItem = UIMenuItem(
+                title: NSLocalizedString("斜体", comment: "UIMenuItem"),
+                image: UIImage(named: "italicMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+            ) { [weak self] _ in
+                self?.italic()
+            }
 
-        return didBecomeFirstResponder
+            let highlightItem = UIMenuItem(
+                title: NSLocalizedString("高亮", comment: "UIMenuItem"),
+                image: UIImage(named: "highlightMenuIcon", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+            ) { [weak self] _ in
+                self?.highlight()
+            }
+
+            menuController.menuItems = [boldItem, italicItem, highlightItem]
+            UIMenuController.installTo(responder: self) { action, `default` in
+                if UIMenuItem.isMenuItemKitSelector(action) {
+                    return true
+                } else if ["_addShortcut:", "_transliterateChinese:"].contains(action.description) {
+                    return false
+                } else {
+                    return super.canPerformAction(action, withSender: self)
+                }
+            }
+
+            let didBecomeFirstResponder = super.becomeFirstResponder()
+            if didBecomeFirstResponder {
+                self.becomeActiveRelay.accept(())
+            }
+
+            return didBecomeFirstResponder
+        }
     }
     
     @discardableResult override open func resignFirstResponder() -> Bool {
@@ -214,7 +220,6 @@ open class VEditorTextView: KMPlaceholderTextView {
     @objc private func highlight() {
         typingActionRelay.accept(.highlight)
     }
-
 }
 
 extension VEditorTextView: UITextViewDelegate {
@@ -313,6 +318,32 @@ extension VEditorTextView: UITextViewDelegate {
         }
 
         return xmlTags
+    }
+
+    @available(iOS 16.0, *)
+    public func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        let boldItem = UIAction(
+            title: "",
+            image: UIImage(named: "boldMenuIconDark", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+        ) { [weak self] _ in
+            self?.bold()
+        }
+
+        let italicItem = UIAction(
+            title: "",
+            image: UIImage(named: "italicMenuIconDark", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+        ) { [weak self] _ in
+            self?.italic()
+        }
+
+        let highlightItem = UIAction(
+            title: "",
+            image: UIImage(named: "highlightMenuIconDark", in: Bundle(for: VEditorTextView.self), compatibleWith: nil)
+        ) { [weak self] _ in
+            self?.highlight()
+        }
+
+        return UIMenu(children: [boldItem, italicItem, highlightItem] + suggestedActions)
     }
 }
 
