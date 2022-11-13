@@ -151,7 +151,6 @@ open class VEditorTextView: KMPlaceholderTextView {
 
     @discardableResult override open func becomeFirstResponder() -> Bool {
         if #available(iOS 16.0, *) {
-            return super.becomeFirstResponder()
         } else {
             // MenuItemKit 仅在 iOS 16.0 以下
             let menuController = UIMenuController.shared
@@ -187,14 +186,14 @@ open class VEditorTextView: KMPlaceholderTextView {
                     return super.canPerformAction(action, withSender: self)
                 }
             }
-
-            let didBecomeFirstResponder = super.becomeFirstResponder()
-            if didBecomeFirstResponder {
-                self.becomeActiveRelay.accept(())
-            }
-
-            return didBecomeFirstResponder
         }
+
+        let didBecomeFirstResponder = super.becomeFirstResponder()
+        if didBecomeFirstResponder {
+            self.becomeActiveRelay.accept(())
+        }
+
+        return didBecomeFirstResponder
     }
     
     @discardableResult override open func resignFirstResponder() -> Bool {
