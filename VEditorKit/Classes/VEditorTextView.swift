@@ -57,11 +57,6 @@ open class VEditorTextView: KMPlaceholderTextView {
     private var currentReplacementText: String?
     private var currentShouldChangeTextInRange: NSRange?
 
-    public struct Constant {
-        public static let HorizonalTextInset: CGFloat = 5
-        public static let VerticalTextInset: CGFloat = 8
-    }
-
     public var canUndo: Bool {
         return undoManager?.canUndo ?? false
     }
@@ -86,11 +81,8 @@ open class VEditorTextView: KMPlaceholderTextView {
         self.isEditable = isEditable
         self.placeholderString = placeholderText
         self.dataDetectorTypes = .link
-        self.textContainer.lineFragmentPadding = Constant.HorizonalTextInset
-        self.textContainerInset = UIEdgeInsets(top: Constant.VerticalTextInset,
-                                               left: 0,
-                                               bottom: Constant.VerticalTextInset,
-                                               right: 0)
+        self.textContainer.lineFragmentPadding = 0
+        self.textContainerInset = .zero
         updateAttributedText(attributedText)
         self.snp.makeConstraints { (make) in
             make.height.greaterThanOrEqualTo(minimumTextContainerTextLineHeight())
@@ -113,7 +105,7 @@ open class VEditorTextView: KMPlaceholderTextView {
 
     override open func caretRect(for position: UITextPosition) -> CGRect {
         var originalRect = super.caretRect(for: position)
-        originalRect.size.height = rule.defaultLineHeight
+        originalRect.size.height = rule.caretHeight
         return originalRect
     }
 
@@ -125,8 +117,7 @@ open class VEditorTextView: KMPlaceholderTextView {
     }
 
     public static func heightForRows(_ rows: Int, rule: VEditorRule) -> CGFloat {
-        return CGFloat(rows) * rule.defaultLineHeight
-            + 2 * Constant.VerticalTextInset
+        return CGFloat(rows) * rule.defaultFont.lineHeight + CGFloat(rows - 1) * rule.defaultLineSpacing
     }
 
     public func undo() {
@@ -176,7 +167,7 @@ open class VEditorTextView: KMPlaceholderTextView {
                 self?.highlight()
             }
 
-            menuController.menuItems = [boldItem, italicItem, highlightItem]
+            menuController.menuItems = [boldItem, highlightItem, italicItem]
             UIMenuController.installTo(responder: self) { action, `default` in
                 if UIMenuItem.isMenuItemKitSelector(action) {
                     return true
@@ -234,20 +225,25 @@ extension VEditorTextView: UITextViewDelegate {
     }
 
     public func textViewDidChange(_ textView: UITextView) {
-        if let text = currentReplacementText,
-            text.count > 0,
-            let range = currentShouldChangeTextInRange {
+        if textView.markedTextRange == nil,
+           let text = currentReplacementText,
+           !text.isEmpty,
+           let range = currentShouldChangeTextInRange,
+           range.location != NSNotFound,
+           range.location >= 0 {
             let xmlTags = getXMLTagsAtLocation(range.location)
-            if xmlTags.count > 0 {
+            if !xmlTags.isEmpty {
                 let rangeForAddingAttribute = NSRange(
                     location: range.location,
-                    length: text.count
+                    length: (text as NSString).length
                 )
-                textStorage.addAttribute(
-                    VEditorAttributeKey,
-                    value: xmlTags,
-                    range: rangeForAddingAttribute
-                )
+                if isValidRange(rangeForAddingAttribute, length: textStorage.length) {
+                    textStorage.addAttribute(
+                        VEditorAttributeKey,
+                        value: xmlTags,
+                        range: rangeForAddingAttribute
+                    )
+                }
             }
         }
         currentReplacementText = nil
@@ -256,7 +252,9 @@ extension VEditorTextView: UITextViewDelegate {
     }
 
     public func textViewDidChangeSelection(_ textView: UITextView) {
-        guard selectedRange.length >= 1 else {
+        guard let attributedText = self.attributedText,
+              selectedRange.length >= 1,
+              isValidRange(selectedRange, length: attributedText.length) else {
             self.currentSelectionXMLTagsRelay.accept([])
             return
         }
@@ -265,7 +263,7 @@ extension VEditorTextView: UITextViewDelegate {
         var xmlTags: [String] = []
         var xmlTagWithRangesArray = [XmlTagWithRanges]()
 
-        self.attributedText.enumerateAttributes(in: selectedRange, options: [], using: { (attributes, range, _) in
+        attributedText.enumerateAttributes(in: selectedRange, options: [], using: { (attributes, range, _) in
             guard let tags = attributes[VEditorAttributeKey] as? [String] else {
                 return
             }
@@ -288,29 +286,38 @@ extension VEditorTextView: UITextViewDelegate {
         self.currentSelectionXMLTagsRelay.accept(xmlTags)
     }
 
-    open func updateCurrentTypingAttribute(_ attribute: VEditorStyleAttribute) {
+    public func updateCurrentTypingAttribute(_ attribute: VEditorStyleAttribute) {
+        guard isValidRange(selectedRange, length: textStorage.length) else { return }
         textStorage.setAttributes(attribute, range: selectedRange)
     }
 
-    open func updateAttribute(_ attribute: VEditorStyleAttribute, atRange range: NSRange) {
+    public func updateAttribute(_ attribute: VEditorStyleAttribute, atRange range: NSRange) {
+        guard isValidRange(range, length: textStorage.length) else { return }
         textStorage.setAttributes(attribute, range: range)
     }
 
-    open func addTypingAttribute(_ attribute: VEditorStyleAttribute, range: NSRange) {
-        guard range.location >= 0,
-            range.length >= 0,
-            range.location + range.length <= (text ?? "").count else { return }
+    public func addTypingAttribute(_ attribute: VEditorStyleAttribute, range: NSRange) {
+        guard isValidRange(range, length: textStorage.length) else { return }
 
         textStorage.addAttributes(attribute, range: range)
     }
 
+    private func isValidRange(_ range: NSRange, length: Int) -> Bool {
+        return range.location != NSNotFound
+            && range.location >= 0
+            && range.length >= 0
+            && range.location <= length
+            && range.length <= length - range.location
+    }
+
     private func getXMLTagsAtLocation(_ location: Int) -> [String] {
-        let location = max(location - 1, 0)
-        guard location < text.count else {
+        guard location >= 0 else { return [] }
+        let targetLocation = max(location - 1, 0)
+        guard targetLocation < textStorage.length else {
             return []
         }
 
-        let attributes = self.textStorage.attributes(at: location,
+        let attributes = self.textStorage.attributes(at: targetLocation,
                                                      effectiveRange: nil)
         guard let xmlTags = attributes[VEditorAttributeKey] as? [String] else {
             return []
@@ -342,7 +349,7 @@ extension VEditorTextView: UITextViewDelegate {
             self?.highlight()
         }
 
-        return UIMenu(children: [boldItem, italicItem, highlightItem] + suggestedActions)
+        return UIMenu(children: [boldItem, highlightItem, italicItem] + suggestedActions)
     }
 }
 
