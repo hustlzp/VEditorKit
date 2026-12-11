@@ -56,15 +56,15 @@ open class VEditorView: UIView {
 
     private let placeholder: String?
     private let isEditable: Bool
-    private let horizonalSpacing: CGFloat
-    
+    private let contentInsets: UIEdgeInsets
+
     public init(
         editorRule: VEditorRule,
         controlAreaView: UIView?,
         delegate: VEditorViewDelegate,
         placeholder: String?,
         isEditable: Bool,
-        horizonalSpacing: CGFloat
+        contentInsets: UIEdgeInsets
     ) {
         self.controlAreaView = controlAreaView
         self.parser = VEditorParser(rule: editorRule)
@@ -72,7 +72,7 @@ open class VEditorView: UIView {
         self.delegate = delegate
         self.placeholder = placeholder
         self.isEditable = isEditable
-        self.horizonalSpacing = horizonalSpacing
+        self.contentInsets = contentInsets
         super.init(frame: .zero)
         setupUserInterface()
         setupRxBindings()
@@ -229,9 +229,19 @@ extension VEditorView {
 
     private func updateSelectionStyle(isAdd: Bool, xmlTag: String) {
         let textView = textView
+        let selectedRange = textView.selectedRange
+        let storageLength = textView.textStorage.length
+        guard selectedRange.location != NSNotFound,
+              selectedRange.location >= 0,
+              selectedRange.length > 0,
+              selectedRange.location <= storageLength,
+              selectedRange.length <= storageLength - selectedRange.location else {
+            return
+        }
+
         var range2Attribute = [NSRange: VEditorStyleAttribute]()
 
-        textView.textStorage.enumerateAttributes(in: textView.selectedRange, options: [], using: { (attributes, range, _) in
+        textView.textStorage.enumerateAttributes(in: selectedRange, options: [], using: { (attributes, range, _) in
             var tags = (attributes[VEditorAttributeKey] as? [String]) ?? []
             if isAdd {
                 if !tags.contains(xmlTag) {
@@ -307,14 +317,7 @@ extension VEditorView {
             attributedText: NSAttributedString()
         )
         textView.textViewDelegate = self
-        textView.setContentInsets(
-            UIEdgeInsets(
-                top: 0,
-                left: horizonalSpacing,
-                bottom: 0,
-                right: horizonalSpacing
-            )
-        )
+        textView.setContentInsets(contentInsets)
         textView.rx.becomeActive
             .subscribe(onNext: { [weak self] _ in
                 guard let self = self else { return }

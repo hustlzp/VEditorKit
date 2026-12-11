@@ -33,13 +33,18 @@ final public class VEditorTextStorage: NSTextStorage {
     
     override public func attributes(at location: Int,
                                     effectiveRange range: NSRangePointer?) -> [NSAttributedString.Key: Any] {
-        guard self.internalAttributedString.length > location else { return [:] }
+        guard location >= 0, self.internalAttributedString.length > location else { return [:] }
         return internalAttributedString.attributes(at: location, effectiveRange: range)
     }
     
     override public func setAttributes(_ attrs: [NSAttributedString.Key: Any]?,
                                        range: NSRange) {
-        guard internalAttributedString.length > range.location else { return }
+        let totalLength = internalAttributedString.length
+        guard range.location != NSNotFound,
+              range.location >= 0,
+              range.length >= 0,
+              range.location <= totalLength,
+              range.length <= totalLength - range.location else { return }
         
         switch status {
         case .typing, .paste: break
