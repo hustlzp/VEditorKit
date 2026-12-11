@@ -42,7 +42,9 @@ public protocol VEditorRule {
     var blockStyleXMLTags: [String] { get }
     var linkStyleXMLTag: String? { get }
     var defaultStyle: VEditorStyle { get }
-    var defaultLineHeight: CGFloat { get }
+    var defaultFont: UIFont { get }
+    var defaultLineSpacing: CGFloat { get }
+    var caretHeight: CGFloat { get }
     var placeholderStyle: VEditorStyle { get }
     func paragraphStyle(_ xmlTag: String, attributes: [String: String]) -> VEditorStyle?
     func parseAttributeToXML(_ xmlTag: String, attributes: [NSAttributedString.Key: Any]) -> [String: String]?
